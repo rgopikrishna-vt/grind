@@ -82,6 +82,7 @@
 
   document.addEventListener('keydown', function (e) {
     if (e.target.tagName === 'INPUT' && e.target.type !== 'radio') return;
+    if (e.target.closest && e.target.closest('#appearance')) return;
     if (document.getElementById('submit-dialog').open || e.ctrlKey || e.metaKey || e.altKey) return;
     var q = questions[current];
     var k = e.key.toUpperCase();
@@ -129,7 +130,7 @@
     submitting = true;
     document.getElementById('submit-reason').value = reason;
     if (reason === 'timeout') setState("Time's up! Submitting…", 'warn');
-    document.querySelectorAll('input[type=radio]').forEach(function (i) { i.disabled = true; });
+    document.querySelectorAll('.question input[type=radio]').forEach(function (i) { i.disabled = true; });
     // Give in-flight saves a moment to land, then submit.
     var waited = 0;
     (function wait() {

@@ -4,6 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token }}">
+  <script>
+    // Apply the saved appearance before first paint so the page never flashes the wrong theme.
+    (function () {
+      var root = document.documentElement, mode = 'auto', palette = 'standard';
+      try { mode = localStorage.getItem('grind.theme') || 'auto'; palette = localStorage.getItem('grind.palette') || 'standard'; } catch (e) {}
+      var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+      function apply() {
+        root.setAttribute('data-theme', mode === 'auto' ? (dark && dark.matches ? 'dark' : 'light') : mode);
+        root.setAttribute('data-palette', palette);
+      }
+      apply();
+      if (dark && dark.addEventListener) dark.addEventListener('change', function () { if (mode === 'auto') apply(); });
+      window.grindAppearance = {
+        get: function () { return {mode: mode, palette: palette}; },
+        set: function (m, p) {
+          mode = m || mode; palette = p || palette;
+          try { localStorage.setItem('grind.theme', mode); localStorage.setItem('grind.palette', palette); } catch (e) {}
+          apply();
+        }
+      };
+    })();
+  </script>
   <title>{% block title %}Grind{% endblock %} · Grind</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   {% block head %}{% endblock %}
@@ -11,6 +33,7 @@
 <body class="{% block body_class %}{% endblock %}">
   <header class="topbar">
     <a class="brand" href="{{ url_for('views.dashboard') }}">Grind</a>
+    <div class="topbar-right">
     {% if g.user %}
     <nav>
       <a href="{{ url_for('views.dashboard') }}" {% if request.endpoint and request.endpoint != 'views.results' and (request.blueprint in ('views', 'topics') or request.endpoint == 'practice.exercise') %}class="active"{% endif %}>Topics</a>
@@ -22,6 +45,27 @@
       </form>
     </nav>
     {% endif %}
+      <details class="appearance" id="appearance">
+        <summary title="Appearance" aria-label="Appearance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></summary>
+        <div class="appearance-panel">
+          <fieldset>
+            <legend>Theme</legend>
+            <div class="seg">
+              <label><input type="radio" name="ap-mode" value="light"><span>Light</span></label>
+              <label><input type="radio" name="ap-mode" value="dark"><span>Dark</span></label>
+              <label><input type="radio" name="ap-mode" value="auto"><span>Auto</span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Colors</legend>
+            <div class="seg">
+              <label><input type="radio" name="ap-palette" value="standard"><span>Standard</span></label>
+              <label><input type="radio" name="ap-palette" value="mild"><span>Mild</span></label>
+            </div>
+          </fieldset>
+        </div>
+      </details>
+    </div>
   </header>
   <main class="{% block main_class %}container{% endblock %}">
     {% with msgs = get_flashed_messages(with_categories=true) %}
@@ -35,6 +79,19 @@
       var d = new Date(t.getAttribute('datetime'));
       if (!isNaN(d)) t.textContent = d.toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
     });
+  </script>
+  <script>
+    (function () {
+      var box = document.getElementById('appearance'), cur = window.grindAppearance.get();
+      box.querySelectorAll('input[name="ap-mode"]').forEach(function (i) { i.checked = i.value === cur.mode; });
+      box.querySelectorAll('input[name="ap-palette"]').forEach(function (i) { i.checked = i.value === cur.palette; });
+      box.addEventListener('change', function (e) {
+        if (e.target.name === 'ap-mode') window.grindAppearance.set(e.target.value, null);
+        if (e.target.name === 'ap-palette') window.grindAppearance.set(null, e.target.value);
+      });
+      document.addEventListener('click', function (e) { if (box.open && !box.contains(e.target)) box.open = false; });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && box.open) { box.open = false; box.querySelector('summary').focus(); } });
+    })();
   </script>
   {% block scripts %}{% endblock %}
 </body>
