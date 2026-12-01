@@ -71,7 +71,7 @@ def test_python_basics_topic(app):
     assert t["title"] == "Python Basics"
     assert len(t["lesson"]["sections"]) == 33  # the Table of Contents is dropped
     assert [e["id"] for e in t["exams"]] == ["python-basics"]
-    assert len(t["exercises"]) == 54
+    assert len(t["exercises"]) == 55
     assert all(ex["lesson"] is not None for ex in t["exercises"]), "every exercise links to a lesson section"
     assert app.extensions["exams"]["python-basics"]["topic_id"] == "python-basics"
     assert app.extensions["practice"]["two-sum"]["topic_id"] == "python-basics"
@@ -165,7 +165,7 @@ def test_topic_pages_require_login(client):
 def test_home_and_overview(client):
     register(client)
     home = client.get("/").get_data(as_text=True)
-    assert "Python Basics" in home and "0/33 sections read" in home and "0/54 exercises solved" in home
+    assert "Python Basics" in home and "0/33 sections read" in home and "0/55 exercises solved" in home
     page = client.get(TOPIC).get_data(as_text=True)
     for text in ("Lesson", "Practice", "Quiz", "Start: What Is Python, and How Do You Run It", "130 questions"):
         assert text in page
