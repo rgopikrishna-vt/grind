@@ -117,8 +117,11 @@ def test_complexity_badges_and_highlights():
     assert '<td class="time-col"><span class="cx cx-n">O(n)</span></td>' in html
     assert "<td><code>a | b</code></td>" in html
     grouped = str(parse_lesson("## 1. X\n\n| Op | Time |\n|---|---|\n| ➕ **Add** | |\n| a | `O(1)` |\n| | b |\n", "demo")["sections"][0]["html"])
-    assert '<tr class="group-row">\n<td colspan="2">➕ <strong>Add</strong></td>\n</tr>' in grouped
+    assert '<tr class="group-row">\n<td colspan="2">\n<span class="group-label">➕ <strong>Add</strong></span></td>\n</tr>' in grouped
     assert '<td class="time-col"><span class="cx cx-1">O(1)</span></td>' in grouped and '<td class="time-col">b</td>' in grouped
+    tip = str(parse_lesson("## 1. X\n\nSee ==pink:`a` here ?? because `b` is <i>== ok\n", "demo")["sections"][0]["html"])
+    assert ('<mark class="hl hl-pink has-tip" tabindex="0" role="button" aria-expanded="false"><code>a</code> here'
+            '<span class="hl-tip" hidden="">because <code>b</code> is &lt;i&gt;</span></mark> ok') in tip
     cell = str(parse_lesson("## 1. X\n\n| a |\n|---|\n| `O(1)`<br>or `x` <br/> <i> |\n", "demo")["sections"][0]["html"])
     assert '<span class="cx cx-1">O(1)</span><br />' in cell and "&lt;br/&gt;" in cell and "&lt;i&gt;" in cell
 

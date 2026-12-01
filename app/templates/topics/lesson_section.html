@@ -79,6 +79,47 @@
   });
   // The section list folds away to give the lesson the full width. On wide screens the
   // choice is remembered; on narrow screens it starts folded so the reading comes first.
+  // Highlights with an explanation (==colour:text ?? explanation==) open it in a small popover
+  // on click, tap, Enter or Space. One popover at a time; Escape, a click elsewhere or scrolling
+  // a table sideways closes it.
+  var pop = null, owner = null;
+  function closeTip() {
+    if (!pop) return;
+    pop.remove(); pop = null;
+    if (owner) owner.setAttribute("aria-expanded", "false");
+    owner = null;
+  }
+  function openTip(mark) {
+    closeTip();
+    var src = mark.querySelector(".hl-tip");
+    if (!src) return;
+    owner = mark;
+    mark.setAttribute("aria-expanded", "true");
+    pop = document.createElement("div");
+    pop.className = "tip-pop " + Array.prototype.filter.call(mark.classList, function (c) { return /^hl-/.test(c); }).join(" ");
+    pop.setAttribute("role", "tooltip");
+    pop.innerHTML = src.innerHTML;
+    document.body.appendChild(pop);
+    var r = mark.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    var left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), document.documentElement.clientWidth - w - 8);
+    var top = r.bottom + 8;
+    if (top + h > window.innerHeight - 8 && r.top - h - 8 > 8) { top = r.top - h - 8; pop.classList.add("above"); }
+    pop.style.left = (left + window.scrollX) + "px";
+    pop.style.top = (top + window.scrollY) + "px";
+  }
+  document.addEventListener("click", function (e) {
+    var mark = e.target.closest && e.target.closest("mark.has-tip");
+    if (mark) { if (mark === owner) closeTip(); else openTip(mark); return; }
+    if (pop && !pop.contains(e.target)) closeTip();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { var m = owner; closeTip(); if (m) m.focus(); return; }
+    var mark = e.target.closest && e.target.closest("mark.has-tip");
+    if (mark && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); mark === owner ? closeTip() : openTip(mark); }
+  });
+  document.querySelectorAll(".table-wrap").forEach(function (w) { w.addEventListener("scroll", closeTip, {passive: true}); });
+  window.addEventListener("resize", closeTip);
+
   var box = document.querySelector(".toc-box");
   if (box) {
     box.addEventListener("toggle", function () {

@@ -20,10 +20,13 @@ Two small extensions make summary tables easy to colour-code without raw HTML:
 - A table row with text only in its first cell becomes a full-width group heading row.
 - `==text==` highlights text with a fluorescent marker. `==pink:text==` picks the colour
   (yellow, pink, green, blue, orange, purple; `off` greys out something that isn't supported).
+  `==pink:text ?? explanation==` adds an explanation that opens in a small popover when the
+  highlight is clicked or tapped (the page's script reads it from a hidden span).
 """
 import re
 
 from markdown_it import MarkdownIt
+from markdown_it.token import Token
 from markdown_it.common.utils import escapeHtml
 from markupsafe import Markup, escape
 from pygments import highlight
@@ -84,6 +87,13 @@ def _mark_end(src, start, limit):
     return -1
 
 
+def _inline_into(state, text):
+    """Parse `text` as inline Markdown and append its tokens to the current inline state."""
+    children = []
+    state.md.inline.parse(text, state.md, state.env, children)
+    state.tokens.extend(children)
+
+
 def _mark_rule(state, silent):
     """Inline rule for ==highlight== and ==colour:highlight==."""
     src, pos, limit = state.src, state.pos, state.posMax
@@ -101,12 +111,22 @@ def _mark_rule(state, silent):
     if m:
         color = m.group(1)
         inner += len(m.group(0))
+    tip = src.find(" ?? ", inner, end)
     tok = state.push("mark_open", "mark", 1)
-    tok.attrSet("class", f"hl hl-{color}")
+    tok.attrSet("class", f"hl hl-{color}" + (" has-tip" if tip >= 0 else ""))
     tok.markup = "=="
-    state.pos, state.posMax = inner, end
-    state.md.inline.tokenize(state)
-    state.pos, state.posMax = end + 2, limit
+    if tip >= 0:
+        tok.attrSet("tabindex", "0")
+        tok.attrSet("role", "button")
+        tok.attrSet("aria-expanded", "false")
+    _inline_into(state, src[inner:tip if tip >= 0 else end])
+    if tip >= 0:
+        span = state.push("tip_open", "span", 1)
+        span.attrSet("class", "hl-tip")
+        span.attrSet("hidden", "")
+        _inline_into(state, src[tip + 4:end])
+        state.push("tip_close", "span", -1)
+    state.pos = end + 2
     state.push("mark_close", "mark", -1).markup = "=="
     return True
 
@@ -140,7 +160,9 @@ def _group_rows(state):
             tok.attrJoin("class", "group-row")
             first = cells[0][0]
             tokens[first].attrSet("colspan", str(len(cells)))
-            out.extend([tok, tokens[first], tokens[first + 1], tokens[first + 2], tokens[j]])
+            label_open, label_close = Token("group_label_open", "span", 1), Token("group_label_close", "span", -1)
+            label_open.attrSet("class", "group-label")
+            out.extend([tok, tokens[first], label_open, tokens[first + 1], label_close, tokens[first + 2], tokens[j]])
         else:
             out.extend(tokens[i:j + 1])
         i = j + 1
