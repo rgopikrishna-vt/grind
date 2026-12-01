@@ -1,0 +1,1634 @@
+{
+ "id": "python-operations",
+ "title": "Basic operations on every data type",
+ "description": "65 quick multiple-choice questions: pick the right syntax for each basic operation on list, tuple, str, dict, set and deque. The same operations as the practice drill.",
+ "duration_minutes": 20,
+ "pass_percent": 80,
+ "questions": [
+  {
+   "id": 1,
+   "section": "list (mutable)",
+   "prompt": "**Create an empty list.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`{}`"
+    },
+    {
+     "key": "B",
+     "text": "`()`"
+    },
+    {
+     "key": "C",
+     "text": "`list[]`"
+    },
+    {
+     "key": "D",
+     "text": "`[]`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "`[]` (or `list()`) is an empty list. `{}` is an empty **dict**, `()` an empty tuple, and `list[]` is a syntax error."
+  },
+  {
+   "id": 2,
+   "section": "list (mutable)",
+   "prompt": "**Add `x` at the end of `lst`, in place.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`lst.add(x)`"
+    },
+    {
+     "key": "B",
+     "text": "`lst.extend(x)`"
+    },
+    {
+     "key": "C",
+     "text": "`lst.append(x)`"
+    },
+    {
+     "key": "D",
+     "text": "`lst.push(x)`"
+    }
+   ],
+   "answer": "C",
+   "explanation": "`append` adds one item at the end in `O(1)`. Lists have no `add` or `push`, and `extend(x)` would add each item *of* `x` (and fails if `x` isn't iterable)."
+  },
+  {
+   "id": 3,
+   "section": "list (mutable)",
+   "prompt": "**Add every item of `items` at the end of `lst`, in place.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`lst.insert(-1, items)`"
+    },
+    {
+     "key": "B",
+     "text": "`lst.append(items)`"
+    },
+    {
+     "key": "C",
+     "text": "`lst.extend(items)`"
+    },
+    {
+     "key": "D",
+     "text": "`lst + items`"
+    }
+   ],
+   "answer": "C",
+   "explanation": "`extend` adds each item. `append(items)` adds the whole list as **one** item (`[1, [2, 3]]`), and `lst + items` builds a new list without changing `lst`."
+  },
+  {
+   "id": 4,
+   "section": "list (mutable)",
+   "prompt": "**Add `x` at the front of `lst`, in place.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`lst.insert(0, x)`"
+    },
+    {
+     "key": "B",
+     "text": "`lst.appendleft(x)`"
+    },
+    {
+     "key": "C",
+     "text": "`lst.insert(x, 0)`"
+    },
+    {
+     "key": "D",
+     "text": "`lst.prepend(x)`"
+    }
+   ],
+   "answer": "A",
+   "explanation": "`insert(index, value)`: index first. It's `O(n)` because every item shifts right. `appendleft` belongs to `deque`, which does this in `O(1)`."
+  },
+  {
+   "id": 5,
+   "section": "list (mutable)",
+   "prompt": "**Add `x` at index `i` of `lst`, in place.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`lst.insert(i, x)`"
+    },
+    {
+     "key": "B",
+     "text": "`lst.insert(x, i)`"
+    },
+    {
+     "key": "C",
+     "text": "`lst[i] = x`"
+    },
+    {
+     "key": "D",
+     "text": "`lst.add(i, x)`"
+    }
+   ],
+   "answer": "A",
+   "explanation": "`insert(i, x)` shifts the rest right. `lst[i] = x` **overwrites** the item at `i` instead of inserting."
+  },
+  {
+   "id": 6,
+   "section": "list (mutable)",
+   "prompt": "**Get the item at index `i`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`lst[i]`"
+    },
+    {
+     "key": "B",
+     "text": "`lst(i)`"
+    },
+    {
+     "key": "C",
+     "text": "`lst{i}`"
+    },
+    {
+     "key": "D",
+     "text": "`lst.get(i)`"
+    }
+   ],
+   "answer": "A",
+   "explanation": "Square brackets index a list in `O(1)`. Lists have no `.get()` method (that's a dict method)."
+  },
+  {
+   "id": 7,
+   "section": "list (mutable)",
+   "prompt": "**Get the last item.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`lst[-0]`"
+    },
+    {
+     "key": "B",
+     "text": "`lst[len(lst)]`"
+    },
+    {
+     "key": "C",
+     "text": "`lst.last()`"
+    },
+    {
+     "key": "D",
+     "text": "`lst[-1]`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "Negative indexes count from the end. `lst[len(lst)]` is one past the end (`IndexError`), and `-0` is just `0`, the first item."
+  },
+  {
+   "id": 8,
+   "section": "list (mutable)",
+   "prompt": "**Overwrite the item at index `i` with `x`, in place.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`lst.insert(i, x)`"
+    },
+    {
+     "key": "B",
+     "text": "`lst.set(i, x)`"
+    },
+    {
+     "key": "C",
+     "text": "`lst[i] == x`"
+    },
+    {
+     "key": "D",
+     "text": "`lst[i] = x`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "Index assignment replaces in `O(1)`. `insert` adds a new item, and `==` only compares."
+  },
+  {
+   "id": 9,
+   "section": "list (mutable)",
+   "prompt": "**Remove the last item and return it.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`lst.pop(0)`"
+    },
+    {
+     "key": "B",
+     "text": "`lst.remove()`"
+    },
+    {
+     "key": "C",
+     "text": "`lst.pop()`"
+    },
+    {
+     "key": "D",
+     "text": "`del lst[-1]`"
+    }
+   ],
+   "answer": "C",
+   "explanation": "`pop()` with no argument removes and returns the last item in `O(1)`. `pop(0)` takes the first (`O(n)`), `remove()` needs a value, and `del` returns nothing."
+  },
+  {
+   "id": 10,
+   "section": "list (mutable)",
+   "prompt": "**Remove the item at index `i` and return it.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`lst.remove(i)`"
+    },
+    {
+     "key": "B",
+     "text": "`del lst[i]`"
+    },
+    {
+     "key": "C",
+     "text": "`lst.pop(i)`"
+    },
+    {
+     "key": "D",
+     "text": "`lst.discard(i)`"
+    }
+   ],
+   "answer": "C",
+   "explanation": "`pop(i)` removes by **index** and returns it. `remove(i)` removes the first item whose **value** is `i`. `del` returns nothing, and `discard` is a set method."
+  },
+  {
+   "id": 11,
+   "section": "list (mutable)",
+   "prompt": "**Remove the first occurrence of the value `x`, in place.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`lst.pop(x)`"
+    },
+    {
+     "key": "B",
+     "text": "`del lst[x]`"
+    },
+    {
+     "key": "C",
+     "text": "`lst.remove(x)`"
+    },
+    {
+     "key": "D",
+     "text": "`lst.discard(x)`"
+    }
+   ],
+   "answer": "C",
+   "explanation": "`remove` searches by value (`O(n)`) and raises `ValueError` if `x` is missing. `pop(x)` and `del lst[x]` treat `x` as an **index**."
+  },
+  {
+   "id": 12,
+   "section": "list (mutable)",
+   "prompt": "**Check whether `x` is in `lst`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`lst.has(x)`"
+    },
+    {
+     "key": "B",
+     "text": "`x in lst`"
+    },
+    {
+     "key": "C",
+     "text": "`lst.find(x) != -1`"
+    },
+    {
+     "key": "D",
+     "text": "`lst.contains(x)`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "The `in` operator scans the list in `O(n)`. Lists have no `contains`, `has` or `find` method (`find` is for strings)."
+  },
+  {
+   "id": 13,
+   "section": "list (mutable)",
+   "prompt": "**Get the index of the first `x`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`lst.indexOf(x)`"
+    },
+    {
+     "key": "B",
+     "text": "`lst.index(x)`"
+    },
+    {
+     "key": "C",
+     "text": "`lst.find(x)`"
+    },
+    {
+     "key": "D",
+     "text": "`lst[x]`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "`index` returns the first position and raises `ValueError` if `x` is missing. `find` exists only on strings, and `indexOf` is JavaScript."
+  },
+  {
+   "id": 14,
+   "section": "list (mutable)",
+   "prompt": "**Count how many times `x` appears.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`sum(lst, x)`"
+    },
+    {
+     "key": "B",
+     "text": "`lst.counts(x)`"
+    },
+    {
+     "key": "C",
+     "text": "`len(x)`"
+    },
+    {
+     "key": "D",
+     "text": "`lst.count(x)`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "`count` scans once, `O(n)`. For many counts at once, use `collections.Counter(lst)`."
+  },
+  {
+   "id": 15,
+   "section": "list (mutable)",
+   "prompt": "**Get the items from index `i` up to, but not including, `j`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`lst.slice(i, j)`"
+    },
+    {
+     "key": "B",
+     "text": "`lst[i:j]`"
+    },
+    {
+     "key": "C",
+     "text": "`lst[i:j+1]`"
+    },
+    {
+     "key": "D",
+     "text": "`lst(i, j)`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "Slices include the start and **exclude** the stop, and return a new list (`O(j - i)`)."
+  },
+  {
+   "id": 16,
+   "section": "list (mutable)",
+   "prompt": "**Get a reversed copy, leaving `lst` unchanged.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`lst[-1:]`"
+    },
+    {
+     "key": "B",
+     "text": "`lst[::-1]`"
+    },
+    {
+     "key": "C",
+     "text": "`reverse(lst)`"
+    },
+    {
+     "key": "D",
+     "text": "`lst.reverse()`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "`lst[::-1]` builds a new reversed list. `lst.reverse()` flips `lst` itself and returns `None`, `lst[-1:]` is just the last item, and `reverse` isn't a built-in (`reversed` is)."
+  },
+  {
+   "id": 17,
+   "section": "list (mutable)",
+   "prompt": "**Sort `lst` in place.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`sorted(lst)`"
+    },
+    {
+     "key": "B",
+     "text": "`lst.sorted()`"
+    },
+    {
+     "key": "C",
+     "text": "`lst.sort()`"
+    },
+    {
+     "key": "D",
+     "text": "`lst = lst.sort()`"
+    }
+   ],
+   "answer": "C",
+   "explanation": "`sort()` sorts in place and returns `None`, so `lst = lst.sort()` sets `lst` to `None`. `sorted(lst)` returns a new list and leaves `lst` alone."
+  },
+  {
+   "id": 18,
+   "section": "list (mutable)",
+   "prompt": "**Get a sorted copy, leaving `lst` unchanged.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`lst.sorted()`"
+    },
+    {
+     "key": "B",
+     "text": "`sorted(lst)`"
+    },
+    {
+     "key": "C",
+     "text": "`sort(lst)`"
+    },
+    {
+     "key": "D",
+     "text": "`lst.sort()`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "`sorted()` works on any iterable and always returns a new list. `lst.sort()` changes `lst` and returns `None`."
+  },
+  {
+   "id": 19,
+   "section": "list (mutable)",
+   "prompt": "**Make a shallow copy of `lst`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`lst`"
+    },
+    {
+     "key": "B",
+     "text": "`lst.copy()`"
+    },
+    {
+     "key": "C",
+     "text": "`lst.clone()`"
+    },
+    {
+     "key": "D",
+     "text": "`copy(lst)`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "`lst.copy()` (or `lst[:]`, `list(lst)`) builds a new list. Plain `lst` is the **same** list under another name, so changes would show up in both."
+  },
+  {
+   "id": 20,
+   "section": "list (mutable)",
+   "prompt": "**List comprehension: the square of every number in `nums`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`[n * n in nums]`"
+    },
+    {
+     "key": "B",
+     "text": "`[n * n for n in nums]`"
+    },
+    {
+     "key": "C",
+     "text": "`[for n in nums: n * n]`"
+    },
+    {
+     "key": "D",
+     "text": "`(n * n for n in nums)`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "The expression comes first, then `for`. The round-bracket version is a **generator**, not a list."
+  },
+  {
+   "id": 21,
+   "section": "list (mutable)",
+   "prompt": "**List comprehension: only the even numbers in `nums`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`[n if n % 2 == 0 for n in nums]`"
+    },
+    {
+     "key": "B",
+     "text": "`[n for n in nums if n % 2 == 0]`"
+    },
+    {
+     "key": "C",
+     "text": "`[n for n in nums where n % 2 == 0]`"
+    },
+    {
+     "key": "D",
+     "text": "`[n % 2 == 0 for n in nums]`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "A filter `if` goes **after** the `for`. The last option gives a list of `True`/`False`, not the numbers."
+  },
+  {
+   "id": 22,
+   "section": "list (mutable)",
+   "prompt": "**A `rows` x `cols` grid of zeros, with every row a separate list.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`[[0 * cols] for _ in range(rows)]`"
+    },
+    {
+     "key": "B",
+     "text": "`[[0] * cols] * rows`"
+    },
+    {
+     "key": "C",
+     "text": "`[[0] * cols for _ in range(rows)]`"
+    },
+    {
+     "key": "D",
+     "text": "`[0] * cols * rows`"
+    }
+   ],
+   "answer": "C",
+   "explanation": "`[[0] * cols] * rows` repeats **the same row object**, so `grid[0][0] = 1` changes every row. The comprehension builds a new row each time."
+  },
+  {
+   "id": 23,
+   "section": "tuple (immutable)",
+   "prompt": "**Create an empty tuple.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`()`"
+    },
+    {
+     "key": "B",
+     "text": "`tuple[]`"
+    },
+    {
+     "key": "C",
+     "text": "`(,)`"
+    },
+    {
+     "key": "D",
+     "text": "`[]`"
+    }
+   ],
+   "answer": "A",
+   "explanation": "`()` (or `tuple()`) is an empty tuple. `(,)` is a syntax error."
+  },
+  {
+   "id": 24,
+   "section": "tuple (immutable)",
+   "prompt": "**Make a tuple holding just `x`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`tuple(x)`"
+    },
+    {
+     "key": "B",
+     "text": "`[x]`"
+    },
+    {
+     "key": "C",
+     "text": "`(x,)`"
+    },
+    {
+     "key": "D",
+     "text": "`(x)`"
+    }
+   ],
+   "answer": "C",
+   "explanation": "The **comma** makes a tuple. `(x)` is just `x` in brackets, and `tuple(x)` tries to iterate over `x`."
+  },
+  {
+   "id": 25,
+   "section": "tuple (immutable)",
+   "prompt": "**Get the item at index `i` of tuple `t`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`t[i]`"
+    },
+    {
+     "key": "B",
+     "text": "`t.get(i)`"
+    },
+    {
+     "key": "C",
+     "text": "`t(i)`"
+    },
+    {
+     "key": "D",
+     "text": "`t{i}`"
+    }
+   ],
+   "answer": "A",
+   "explanation": "Tuples index like lists, in `O(1)`."
+  },
+  {
+   "id": 26,
+   "section": "tuple (immutable)",
+   "prompt": "**Get a NEW tuple with `x` added at the end of `t`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`t + (x)`"
+    },
+    {
+     "key": "B",
+     "text": "`t + x`"
+    },
+    {
+     "key": "C",
+     "text": "`t.append(x)`"
+    },
+    {
+     "key": "D",
+     "text": "`t + (x,)`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "Tuples are immutable: no `append`. Concatenate another tuple, and remember the comma: `(x)` is not a tuple, so `t + (x)` raises `TypeError`."
+  },
+  {
+   "id": 27,
+   "section": "tuple (immutable)",
+   "prompt": "**`pair` is `(a, b)`. Return `(b, a)` using unpacking.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`return pair[::-1][0]`"
+    },
+    {
+     "key": "B",
+     "text": "```python\na, b = pair\nreturn (b + a)\n```"
+    },
+    {
+     "key": "C",
+     "text": "```python\na, b = pair\nreturn b, a\n```"
+    },
+    {
+     "key": "D",
+     "text": "```python\nb, a = pair\nreturn b, a\n```"
+    }
+   ],
+   "answer": "C",
+   "explanation": "Unpacking assigns by position, so `a, b = pair` gives `a = pair[0]`. `return b, a` builds the swapped tuple; the brackets are optional."
+  },
+  {
+   "id": 28,
+   "section": "str (immutable)",
+   "prompt": "**Create an empty string.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`\"\"`"
+    },
+    {
+     "key": "B",
+     "text": "`str[]`"
+    },
+    {
+     "key": "C",
+     "text": "`None`"
+    },
+    {
+     "key": "D",
+     "text": "`''.empty()`"
+    }
+   ],
+   "answer": "A",
+   "explanation": "`\"\"` (or `''`, or `str()`) is an empty string. `None` is not a string."
+  },
+  {
+   "id": 29,
+   "section": "str (immutable)",
+   "prompt": "**Get the character at index `i` of `s`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`s.charAt(i)`"
+    },
+    {
+     "key": "B",
+     "text": "`s[i]`"
+    },
+    {
+     "key": "C",
+     "text": "`s.get(i)`"
+    },
+    {
+     "key": "D",
+     "text": "`s(i)`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "Strings index like lists, in `O(1)`, and give a one-character string. `charAt` is Java/JavaScript."
+  },
+  {
+   "id": 30,
+   "section": "str (immutable)",
+   "prompt": "**Get a new string with `c` added at the end of `s`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`s.append(c)`"
+    },
+    {
+     "key": "B",
+     "text": "`s.join(c)`"
+    },
+    {
+     "key": "C",
+     "text": "`s + c`"
+    },
+    {
+     "key": "D",
+     "text": "`s.add(c)`"
+    }
+   ],
+   "answer": "C",
+   "explanation": "Strings are immutable: no `append`. `+` builds a new string in `O(n)`. In a loop, collect pieces in a list and `\"\".join` them once."
+  },
+  {
+   "id": 31,
+   "section": "str (immutable)",
+   "prompt": "**Join `words` with a single space between them.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`\" \".join(words)`"
+    },
+    {
+     "key": "B",
+     "text": "`join(words, \" \")`"
+    },
+    {
+     "key": "C",
+     "text": "`words.join(\" \")`"
+    },
+    {
+     "key": "D",
+     "text": "`\" \".join(*words)`"
+    }
+   ],
+   "answer": "A",
+   "explanation": "`join` is a method on the **separator** string and takes the list. `words.join` fails because lists have no `join`."
+  },
+  {
+   "id": 32,
+   "section": "str (immutable)",
+   "prompt": "**Split `s` on whitespace into a list of words.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`s.split(\"\")`"
+    },
+    {
+     "key": "B",
+     "text": "`s.split()`"
+    },
+    {
+     "key": "C",
+     "text": "`s.split(\" \", 1)`"
+    },
+    {
+     "key": "D",
+     "text": "`list(s)`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "`split()` with no argument splits on any run of whitespace and drops empty strings. `split(\"\")` raises `ValueError`, and `list(s)` gives single characters."
+  },
+  {
+   "id": 33,
+   "section": "str (immutable)",
+   "prompt": "**Get the index of `sub` in `s`, or `-1` if it isn't there.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`sub in s`"
+    },
+    {
+     "key": "B",
+     "text": "`s.search(sub)`"
+    },
+    {
+     "key": "C",
+     "text": "`s.index(sub)`"
+    },
+    {
+     "key": "D",
+     "text": "`s.find(sub)`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "`find` returns `-1` when missing. `index` raises `ValueError` instead, and `sub in s` only says True/False."
+  },
+  {
+   "id": 34,
+   "section": "str (immutable)",
+   "prompt": "**Replace every `old` with `new` in `s`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`s.replace(old, new)`"
+    },
+    {
+     "key": "B",
+     "text": "`s.sub(old, new)`"
+    },
+    {
+     "key": "C",
+     "text": "`s.replace(new, old)`"
+    },
+    {
+     "key": "D",
+     "text": "`s[old] = new`"
+    }
+   ],
+   "answer": "A",
+   "explanation": "`replace(old, new)` returns a new string with every match replaced. Strings can't be assigned into."
+  },
+  {
+   "id": 35,
+   "section": "str (immutable)",
+   "prompt": "**Get `s` reversed.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`s[::-1]`"
+    },
+    {
+     "key": "B",
+     "text": "`s.reverse()`"
+    },
+    {
+     "key": "C",
+     "text": "`s[-1]`"
+    },
+    {
+     "key": "D",
+     "text": "`reversed(s)`"
+    }
+   ],
+   "answer": "A",
+   "explanation": "Strings have no `reverse()` (they're immutable). `reversed(s)` is an iterator, not a string; `\"\".join(reversed(s))` would also work."
+  },
+  {
+   "id": 36,
+   "section": "str (immutable)",
+   "prompt": "**Get `s` without the character at index `i`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`s[:i] + s[i + 1:]`"
+    },
+    {
+     "key": "B",
+     "text": "`s.remove(i)`"
+    },
+    {
+     "key": "C",
+     "text": "`s[:i] + s[i:]`"
+    },
+    {
+     "key": "D",
+     "text": "`del s[i]`"
+    }
+   ],
+   "answer": "A",
+   "explanation": "Build a new string from the two slices around `i`. `del s[i]` fails because strings are immutable, and `s[:i] + s[i:]` is just `s`."
+  },
+  {
+   "id": 37,
+   "section": "dict (mutable)",
+   "prompt": "**Create an empty dict.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`{,}`"
+    },
+    {
+     "key": "B",
+     "text": "`{}`"
+    },
+    {
+     "key": "C",
+     "text": "`[]`"
+    },
+    {
+     "key": "D",
+     "text": "`set()`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "`{}` (or `dict()`) is an empty dict. That's why an empty **set** must be written `set()`."
+  },
+  {
+   "id": 38,
+   "section": "dict (mutable)",
+   "prompt": "**Add or update key `k` with value `v`, in place.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`d.insert(k, v)`"
+    },
+    {
+     "key": "B",
+     "text": "`d[k] = v`"
+    },
+    {
+     "key": "C",
+     "text": "`d.append(k, v)`"
+    },
+    {
+     "key": "D",
+     "text": "`d.add(k, v)`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "Key assignment adds a new key or overwrites the old value, in `O(1)` on average."
+  },
+  {
+   "id": 39,
+   "section": "dict (mutable)",
+   "prompt": "**Get the value for `k` (it's always present).** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`d[k]`"
+    },
+    {
+     "key": "B",
+     "text": "`d[d.index(k)]`"
+    },
+    {
+     "key": "C",
+     "text": "`d(k)`"
+    },
+    {
+     "key": "D",
+     "text": "`d.value(k)`"
+    }
+   ],
+   "answer": "A",
+   "explanation": "Square brackets look up by key in `O(1)` and raise `KeyError` if it's missing."
+  },
+  {
+   "id": 40,
+   "section": "dict (mutable)",
+   "prompt": "**Get the value for `k`, or `default` if `k` is missing.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`d[k] or default`"
+    },
+    {
+     "key": "B",
+     "text": "`d[k, default]`"
+    },
+    {
+     "key": "C",
+     "text": "`d.get(default, k)`"
+    },
+    {
+     "key": "D",
+     "text": "`d.get(k, default)`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "`get` never raises. `d[k] or default` raises `KeyError` for a missing key, and also replaces real falsy values like `0`."
+  },
+  {
+   "id": 41,
+   "section": "dict (mutable)",
+   "prompt": "**Delete key `k`, in place.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`d[k] = None`"
+    },
+    {
+     "key": "B",
+     "text": "`d.remove(k)`"
+    },
+    {
+     "key": "C",
+     "text": "`d.discard(k)`"
+    },
+    {
+     "key": "D",
+     "text": "`del d[k]`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "`del d[k]` removes the key (`KeyError` if missing). `d[k] = None` keeps the key with a `None` value."
+  },
+  {
+   "id": 42,
+   "section": "dict (mutable)",
+   "prompt": "**Remove `k` and return its value, or `None` if it's missing.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`del d[k]`"
+    },
+    {
+     "key": "B",
+     "text": "`d.pop(k, None)`"
+    },
+    {
+     "key": "C",
+     "text": "`d.get(k, None)`"
+    },
+    {
+     "key": "D",
+     "text": "`d.pop(k)`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "`pop` with a default never raises. Without one, a missing key raises `KeyError`. `get` reads the value but doesn't remove the key."
+  },
+  {
+   "id": 43,
+   "section": "dict (mutable)",
+   "prompt": "**Check whether `k` is a key of `d`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`d.has_key(k)`"
+    },
+    {
+     "key": "B",
+     "text": "`k in d.values()`"
+    },
+    {
+     "key": "C",
+     "text": "`k in d`"
+    },
+    {
+     "key": "D",
+     "text": "`d.contains(k)`"
+    }
+   ],
+   "answer": "C",
+   "explanation": "`in` on a dict checks **keys** in `O(1)`. `in d.values()` scans values in `O(n)`, and `has_key` was removed in Python 3."
+  },
+  {
+   "id": 44,
+   "section": "dict (mutable)",
+   "prompt": "**Get a list of the keys.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`d[:]`"
+    },
+    {
+     "key": "B",
+     "text": "`list(d)`"
+    },
+    {
+     "key": "C",
+     "text": "`list(d.values())`"
+    },
+    {
+     "key": "D",
+     "text": "`d.keys`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "Iterating a dict gives its keys, so `list(d)` (or `list(d.keys())`) works. `d.keys` without brackets is the method itself."
+  },
+  {
+   "id": 45,
+   "section": "dict (mutable)",
+   "prompt": "**Get a list of `(key, value)` pairs.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`list(d)`"
+    },
+    {
+     "key": "B",
+     "text": "`list(zip(d))`"
+    },
+    {
+     "key": "C",
+     "text": "`d.pairs()`"
+    },
+    {
+     "key": "D",
+     "text": "`list(d.items())`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "`items()` gives the pairs. `list(d)` gives only keys."
+  },
+  {
+   "id": 46,
+   "section": "dict (mutable)",
+   "prompt": "**Get a NEW dict with the keys of `a` and `b`, where `b` wins on clashes.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`a | b`"
+    },
+    {
+     "key": "B",
+     "text": "`a.update(b)`"
+    },
+    {
+     "key": "C",
+     "text": "`a + b`"
+    },
+    {
+     "key": "D",
+     "text": "`b | a`"
+    }
+   ],
+   "answer": "A",
+   "explanation": "`a | b` (Python 3.9+) builds a new dict and the **right** side wins. `a.update(b)` changes `a` and returns `None`, `+` isn't defined for dicts, and `b | a` lets `a` win."
+  },
+  {
+   "id": 47,
+   "section": "dict (mutable)",
+   "prompt": "**Add 1 to `d[x]`, starting from 0 if `x` is missing.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`d.get(x, 0) += 1`"
+    },
+    {
+     "key": "B",
+     "text": "`d[x] = d.get(x, 0) + 1`"
+    },
+    {
+     "key": "C",
+     "text": "`d[x] = d[x] + 1 or 1`"
+    },
+    {
+     "key": "D",
+     "text": "`d[x] += 1`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "`d[x] += 1` raises `KeyError` for a new key (unless `d` is a `defaultdict(int)`). You can't assign to a call like `d.get(...)`."
+  },
+  {
+   "id": 48,
+   "section": "dict (mutable)",
+   "prompt": "**Dict comprehension: `{n: n * n}` for every `n` in `nums`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`{n: n * n for n in nums}`"
+    },
+    {
+     "key": "B",
+     "text": "`dict(n: n * n for n in nums)`"
+    },
+    {
+     "key": "C",
+     "text": "`{n, n * n for n in nums}`"
+    },
+    {
+     "key": "D",
+     "text": "`{n: n * n in nums}`"
+    }
+   ],
+   "answer": "A",
+   "explanation": "A dict comprehension uses `key: value`. With a comma instead, `{n, n * n for ...}` is a syntax error."
+  },
+  {
+   "id": 49,
+   "section": "dict (mutable)",
+   "prompt": "**Dict comprehension: swap the keys and values of `d`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`{d[k]: k for k in d.values()}`"
+    },
+    {
+     "key": "B",
+     "text": "`{k: v for v, k in d}`"
+    },
+    {
+     "key": "C",
+     "text": "`{v: k for k, v in d}`"
+    },
+    {
+     "key": "D",
+     "text": "`{v: k for k, v in d.items()}`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "You need `.items()` to get pairs; iterating `d` gives only keys. If two keys share a value, the last one wins."
+  },
+  {
+   "id": 50,
+   "section": "dict (mutable)",
+   "prompt": "**Build a dict pairing `keys[i]` with `vals[i]`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`dict(zip(keys, vals))`"
+    },
+    {
+     "key": "B",
+     "text": "`dict(keys, vals)`"
+    },
+    {
+     "key": "C",
+     "text": "`{keys: vals}`"
+    },
+    {
+     "key": "D",
+     "text": "`zip(keys, vals)`"
+    }
+   ],
+   "answer": "A",
+   "explanation": "`zip` pairs the items, and `dict()` turns the pairs into a dict. `zip` alone is just an iterator of tuples."
+  },
+  {
+   "id": 51,
+   "section": "set (mutable)",
+   "prompt": "**Create an empty set.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`{}`"
+    },
+    {
+     "key": "B",
+     "text": "`set[]`"
+    },
+    {
+     "key": "C",
+     "text": "`set()`"
+    },
+    {
+     "key": "D",
+     "text": "`{,}`"
+    }
+   ],
+   "answer": "C",
+   "explanation": "`{}` is an empty **dict**, not a set. There's no literal for an empty set, so use `set()`."
+  },
+  {
+   "id": 52,
+   "section": "set (mutable)",
+   "prompt": "**Add `x` to set `st`, in place.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`st += x`"
+    },
+    {
+     "key": "B",
+     "text": "`st.add(x)`"
+    },
+    {
+     "key": "C",
+     "text": "`st.insert(x)`"
+    },
+    {
+     "key": "D",
+     "text": "`st.append(x)`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "Sets use `add`, in `O(1)` on average. Adding an item that's already there changes nothing."
+  },
+  {
+   "id": 53,
+   "section": "set (mutable)",
+   "prompt": "**Remove `x` if present, with no error if it's missing.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`st.remove(x)`"
+    },
+    {
+     "key": "B",
+     "text": "`st.pop(x)`"
+    },
+    {
+     "key": "C",
+     "text": "`del st[x]`"
+    },
+    {
+     "key": "D",
+     "text": "`st.discard(x)`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "`discard` is silent when `x` is missing; `remove` raises `KeyError`. `set.pop()` takes no argument and removes an arbitrary item."
+  },
+  {
+   "id": 54,
+   "section": "set (mutable)",
+   "prompt": "**Check whether `x` is in `st`.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`x in st`"
+    },
+    {
+     "key": "B",
+     "text": "`st.has(x)`"
+    },
+    {
+     "key": "C",
+     "text": "`st.contains(x)`"
+    },
+    {
+     "key": "D",
+     "text": "`st[x]`"
+    }
+   ],
+   "answer": "A",
+   "explanation": "`in` on a set is `O(1)` on average, which is the main reason to use a set."
+  },
+  {
+   "id": 55,
+   "section": "set (mutable)",
+   "prompt": "**Get the items in `a` or `b` (union).** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`a + b`"
+    },
+    {
+     "key": "B",
+     "text": "`a or b`"
+    },
+    {
+     "key": "C",
+     "text": "`a & b`"
+    },
+    {
+     "key": "D",
+     "text": "`a | b`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "`|` is union (also `a.union(b)`). `&` is intersection, `+` isn't defined for sets, and `a or b` just returns `a` if it's non-empty."
+  },
+  {
+   "id": 56,
+   "section": "set (mutable)",
+   "prompt": "**Get the items in both `a` and `b` (intersection).** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`a | b`"
+    },
+    {
+     "key": "B",
+     "text": "`a & b`"
+    },
+    {
+     "key": "C",
+     "text": "`a and b`"
+    },
+    {
+     "key": "D",
+     "text": "`a - b`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "`&` is intersection (also `a.intersection(b)`). `a and b` returns `b` whenever `a` is non-empty."
+  },
+  {
+   "id": 57,
+   "section": "set (mutable)",
+   "prompt": "**Get the items in `a` but not in `b` (difference).** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`a.remove(b)`"
+    },
+    {
+     "key": "B",
+     "text": "`b - a`"
+    },
+    {
+     "key": "C",
+     "text": "`a ^ b`"
+    },
+    {
+     "key": "D",
+     "text": "`a - b`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "`a - b` keeps what's only in `a`. `^` is symmetric difference: items in exactly one of the two."
+  },
+  {
+   "id": 58,
+   "section": "set (mutable)",
+   "prompt": "**Get the distinct items of `lst` as a set.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`set[lst]`"
+    },
+    {
+     "key": "B",
+     "text": "`{lst}`"
+    },
+    {
+     "key": "C",
+     "text": "`lst.unique()`"
+    },
+    {
+     "key": "D",
+     "text": "`set(lst)`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "`set(lst)` iterates the list and drops duplicates in `O(n)`. `{lst}` tries to put the list itself in a set and fails, because lists aren't hashable."
+  },
+  {
+   "id": 59,
+   "section": "collections.deque (mutable)",
+   "prompt": "**Create an empty deque (`deque` is imported from `collections`).** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`deque[]`"
+    },
+    {
+     "key": "B",
+     "text": "`deque()`"
+    },
+    {
+     "key": "C",
+     "text": "`[]`"
+    },
+    {
+     "key": "D",
+     "text": "`deque.empty()`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "Call the class: `deque()`, or `deque(items)` to start with items."
+  },
+  {
+   "id": 60,
+   "section": "collections.deque (mutable)",
+   "prompt": "**Add `x` at the right end of `dq`, in place.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`dq.appendright(x)`"
+    },
+    {
+     "key": "B",
+     "text": "`dq.append(x)`"
+    },
+    {
+     "key": "C",
+     "text": "`dq.push(x)`"
+    },
+    {
+     "key": "D",
+     "text": "`dq.add(x)`"
+    }
+   ],
+   "answer": "B",
+   "explanation": "`append` adds on the right in `O(1)`, the same as a list."
+  },
+  {
+   "id": 61,
+   "section": "collections.deque (mutable)",
+   "prompt": "**Add `x` at the left end of `dq`, in place.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`dq.insert(0, x)`"
+    },
+    {
+     "key": "B",
+     "text": "`dq.append(x, 0)`"
+    },
+    {
+     "key": "C",
+     "text": "`dq.appendleft(x)`"
+    },
+    {
+     "key": "D",
+     "text": "`dq.prepend(x)`"
+    }
+   ],
+   "answer": "C",
+   "explanation": "`appendleft` is `O(1)`, which is why you use a deque. `insert(0, x)` works but is `O(n)`."
+  },
+  {
+   "id": 62,
+   "section": "collections.deque (mutable)",
+   "prompt": "**Remove and return the rightmost item.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`dq.pop()`"
+    },
+    {
+     "key": "B",
+     "text": "`dq.popright()`"
+    },
+    {
+     "key": "C",
+     "text": "`dq.popleft()`"
+    },
+    {
+     "key": "D",
+     "text": "`dq.pop(-1)`"
+    }
+   ],
+   "answer": "A",
+   "explanation": "`pop()` takes from the right in `O(1)`. Unlike `list.pop`, `deque.pop` takes no index."
+  },
+  {
+   "id": 63,
+   "section": "collections.deque (mutable)",
+   "prompt": "**Remove and return the leftmost item.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`dq.leftpop()`"
+    },
+    {
+     "key": "B",
+     "text": "`dq.pop()`"
+    },
+    {
+     "key": "C",
+     "text": "`dq.pop(0)`"
+    },
+    {
+     "key": "D",
+     "text": "`dq.popleft()`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "`popleft` is `O(1)`; this is the queue operation for BFS. `deque.pop` takes no argument, and `list.pop(0)` would be `O(n)`."
+  },
+  {
+   "id": 64,
+   "section": "collections.deque (mutable)",
+   "prompt": "**Look at the leftmost item without removing it.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`dq.peek()`"
+    },
+    {
+     "key": "B",
+     "text": "`dq.first()`"
+    },
+    {
+     "key": "C",
+     "text": "`dq.popleft()`"
+    },
+    {
+     "key": "D",
+     "text": "`dq[0]`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "Indexing the ends of a deque is `O(1)`. Deques have no `peek` method, and `popleft` removes the item."
+  },
+  {
+   "id": 65,
+   "section": "collections.deque (mutable)",
+   "prompt": "**Create an empty deque that keeps only the last `k` items.** Which code does it?",
+   "options": [
+    {
+     "key": "A",
+     "text": "`deque(k)`"
+    },
+    {
+     "key": "B",
+     "text": "`deque().limit(k)`"
+    },
+    {
+     "key": "C",
+     "text": "`deque([k])`"
+    },
+    {
+     "key": "D",
+     "text": "`deque(maxlen=k)`"
+    }
+   ],
+   "answer": "D",
+   "explanation": "With `maxlen`, appending to a full deque drops an item from the other end. `deque(k)` tries to iterate over `k`, and `deque([k])` holds the number `k`."
+  }
+ ]
+}
