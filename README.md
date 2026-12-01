@@ -154,7 +154,11 @@ Optional Markdown shown with the solution.
 
 Every top-level `assert` in Examples or Tests is one test. Examples are shown to the learner; Tests stay hidden, though for a failed `assert x == y` the learner still sees what they got and what was expected. Any other statement in those blocks runs as setup. `pytest` runs each reference solution through the same runner the browser uses (`app/static/practice/runner.py`), so a broken exercise fails the build. It also checks that the starter code does not already pass.
 
-## Deploy to Render with Neon
+## Deploy to Fly.io
+
+Production runs on one always-on Fly.io machine built from the `Dockerfile`, with data in Neon Postgres. Pushes to `main` deploy through `.github/workflows/deploy-fly.yml`. Setup, secrets, custom domain and day-to-day commands are in [DEPLOY_FLY.md](DEPLOY_FLY.md). `/health` and `/version` (the deployed commit) are public.
+
+## Deploy to Render with Neon (being retired)
 
 1. In [Neon](https://console.neon.tech), create a project and copy its connection string (it looks like `postgresql://user:pass@ep-xxx.region.aws.neon.tech/neondb?sslmode=require`). The pooled connection string works too.
 2. In Render choose **New → Blueprint**, pick this repo, and apply. When asked for `DATABASE_URL`, paste the Neon pooled connection string (host ends in `-pooler`); optionally set `DATABASE_URL_UNPOOLED` to the direct one, which is used only to create tables at startup.
