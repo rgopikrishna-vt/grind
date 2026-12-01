@@ -93,7 +93,7 @@ A **variable** is a name that points at a value. You create one with `=` (assign
 
 ```python
 age = 27
-name = "Gopi"
+name = "Alice"
 is_hired = False
 ```
 
@@ -102,7 +102,7 @@ Python figures out the **type** of a value automatically — you never declare i
 ```python
 age = 27            # int — a whole number
 price = 19.99        # float — a number with a decimal point
-name = "Gopi"         # str — text, always in quotes (single or double, doesn't matter which)
+name = "Alice"         # str — text, always in quotes (single or double, doesn't matter which)
 is_hired = False       # bool — exactly True or False (capitalized, no quotes)
 nothing = None          # None — Python's "no value / nothing here" marker
 ```
@@ -182,10 +182,10 @@ print("Hello, " + name)
 To combine text and variables cleanly, use an **f-string** — put `f` right before the opening quote, and anything inside `{}` gets evaluated and inserted:
 
 ```python
-name = "Gopi"
+name = "Alice"
 age = 27
 print(f"{name} is {age} years old")
-# Gopi is 27 years old
+# Alice is 27 years old
 print(f"Next year: {age + 1}")   # you can put any expression inside {}, not just a variable
 # Next year: 28
 ```
@@ -307,10 +307,10 @@ This is exactly why tuples are hashable and lists aren't: a list's contents can 
 A dictionary (`dict`) stores **key → value** pairs — think of it as a lookup table. Keys must be unique and must be an immutable type (string, number, or tuple); values can be anything.
 
 ```python
-ages = {"Gopi": 27, "Alex": 30}
-ages["Gopi"]           # 27 — look up by key, not by position
+ages = {"Alice": 27, "Alex": 30}
+ages["Alice"]           # 27 — look up by key, not by position
 ages["Sam"] = 22         # adds a new key, or overwrites it if "Sam" already existed
-"Gopi" in ages            # True — checks if a KEY exists (not a value)
+"Alice" in ages            # True — checks if a KEY exists (not a value)
 del ages["Alex"]            # removes a key (and its value)
 ages.get("Nope")              # None — looking up a missing key with [] raises KeyError, but .get() returns None instead
 ages.get("Nope", 0)             # 0 — .get() lets you supply a fallback default as the second argument
@@ -441,8 +441,8 @@ A function packages up reusable behavior under a name, with optional **parameter
 def greet(name):
     return f"Hello, {name}!"
 
-result = greet("Gopi")   # calling the function — "Gopi" is the ARGUMENT, bound to the PARAMETER `name`
-print(result)              # Hello, Gopi!
+result = greet("Alice")   # calling the function — "Alice" is the ARGUMENT, bound to the PARAMETER `name`
+print(result)              # Hello, Alice!
 ```
 
 - `def` starts a function definition; the colon and indentation work exactly like `if`/`for`.
@@ -452,9 +452,9 @@ print(result)              # Hello, Gopi!
 def greet(name, greeting="Hello"):
     return f"{greeting}, {name}!"
 
-greet("Gopi")               # "Hello, Gopi!"
-greet("Gopi", "Hi")            # "Hi, Gopi!"
-greet("Gopi", greeting="Hey")     # "Hey, Gopi!" — naming the argument explicitly, order doesn't matter then
+greet("Alice")               # "Hello, Alice!"
+greet("Alice", "Hi")            # "Hi, Alice!"
+greet("Alice", greeting="Hey")     # "Hey, Alice!" — naming the argument explicitly, order doesn't matter then
 ```
 
 **Scope**: a variable created *inside* a function only exists inside that function (it's "local") — it disappears once the function returns, and code outside the function can't see it:
@@ -528,11 +528,11 @@ for i, fruit in enumerate(fruits):
 
 **`zip`** walks two (or more) sequences in parallel, pairing them up — stops as soon as the shortest one runs out:
 ```python
-names = ["Gopi", "Alex"]
+names = ["Alice", "Alex"]
 ages = [27, 30]
 for name, age in zip(names, ages):
     print(name, age)
-# Gopi 27
+# Alice 27
 # Alex 30
 ```
 
@@ -579,9 +579,9 @@ def square(x):
 ```
 Lambdas exist mainly to be handed to something else as an argument on the spot — most commonly, as the `key=` for `sorted()`:
 ```python
-people = [("Alex", 30), ("Gopi", 27)]
+people = [("Alex", 30), ("Alice", 27)]
 sorted(people, key=lambda person: person[1])   # sort by age (the 2nd element of each tuple)
-# [('Gopi', 27), ('Alex', 30)]
+# [('Alice', 27), ('Alex', 30)]
 ```
 
 ---
