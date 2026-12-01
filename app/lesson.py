@@ -11,10 +11,18 @@
 
 The Markdown is rendered once, at startup, with markdown-it (CommonMark plus tables) and
 Pygments for code. Raw HTML in the file is not rendered.
+
+Two small extensions make summary tables easy to colour-code without raw HTML:
+- A code span that is only a Big-O complexity (`O(1)`, `O(log n)`, `O(n log n)`, `O(n²)`, ...)
+  renders as a coloured badge, one colour per complexity class. In a table with a "Time" column,
+  the whole row is tinted with the colour of that row's time complexity.
+- `==text==` highlights text with a fluorescent marker. `==pink:text==` picks the colour
+  (yellow, pink, green, blue, orange, purple; `off` greys out something that isn't supported).
 """
 import re
 
 from markdown_it import MarkdownIt
+from markdown_it.common.utils import escapeHtml
 from markupsafe import Markup, escape
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
@@ -25,6 +33,101 @@ FENCE_RE = re.compile(r"^\s{0,3}(```|~~~)")
 NUMBER_RE = re.compile(r"^(\d+)[.)]\s+")
 SKIP_SECTIONS = {"table of contents", "contents"}
 _FORMATTER = HtmlFormatter(nowrap=True)
+MARK_COLORS = ("yellow", "pink", "green", "blue", "orange", "purple", "off")
+MARK_COLOR_RE = re.compile(r"^(%s):" % "|".join(MARK_COLORS))
+
+
+def complexity_class(text):
+    """CSS class for a code span that is just a Big-O complexity, else None.
+
+    `O(1)` -> cx-1, `O(1)*` (amortized) -> cx-1a, `O(log n)` -> cx-log, `O(n)`/`O(k)`/`O(n+m)` -> cx-n,
+    `O(n log n)`/`O(n log k)` -> cx-nlogn, `O(n²)`/`O(n·m)` -> cx-n2.
+    """
+    t = re.sub(r"\s+", "", text).lower()
+    m = re.fullmatch(r"o\((.+)\)(\*|amortized|avg|worst)?", t)
+    if not m:
+        return None
+    inner, suffix = m.group(1), m.group(2)
+    if inner == "1":
+        return "cx-1a" if suffix in ("*", "amortized") else "cx-1"
+    if re.fullmatch(r"log\w", inner):
+        return "cx-log"
+    if re.fullmatch(r"\w(log\w|·log\w|\*log\w)", inner):
+        return "cx-nlogn"
+    if re.fullmatch(r"\w(²|\^2|·\w|\*\w)", inner):
+        return "cx-n2"
+    if re.fullmatch(r"[\w+\-·/(),]+", inner):
+        return "cx-n"
+    return None
+
+
+def _mark_end(src, start, limit):
+    """Index of the closing == for a highlight opened before `start`, skipping code spans."""
+    i = start
+    while i < limit - 1:
+        ch = src[i]
+        if ch == "\\":
+            i += 2
+            continue
+        if ch == "`":
+            run = len(src[i:limit]) - len(src[i:limit].lstrip("`"))
+            close = src.find("`" * run, i + run, limit)
+            if close < 0:
+                return -1
+            i = close + run
+            continue
+        if src.startswith("==", i):
+            return i
+        i += 1
+    return -1
+
+
+def _mark_rule(state, silent):
+    """Inline rule for ==highlight== and ==colour:highlight==."""
+    src, pos, limit = state.src, state.pos, state.posMax
+    if not src.startswith("==", pos) or pos + 2 >= limit or src[pos + 2] in " =":
+        return False
+    end = _mark_end(src, pos + 2, limit)
+    if end < 0 or src[end - 1] == " ":
+        return False
+    if silent:
+        state.pos = end + 2
+        return True
+    inner = pos + 2
+    m = MARK_COLOR_RE.match(src[inner:end])
+    color = "yellow"
+    if m:
+        color = m.group(1)
+        inner += len(m.group(0))
+    tok = state.push("mark_open", "mark", 1)
+    tok.attrSet("class", f"hl hl-{color}")
+    tok.markup = "=="
+    state.pos, state.posMax = inner, end
+    state.md.inline.tokenize(state)
+    state.pos, state.posMax = end + 2, limit
+    state.push("mark_close", "mark", -1).markup = "=="
+    return True
+
+
+def _tag_time_columns(state):
+    """Mark the cells under a table's "Time" header so CSS can tint the row by its complexity."""
+    tokens, col, header, time_col = state.tokens, -1, False, None
+    for i, tok in enumerate(tokens):
+        if tok.type == "table_open":
+            time_col = None
+        elif tok.type == "thead_open":
+            header, col = True, -1
+        elif tok.type == "thead_close":
+            header = False
+        elif tok.type == "tr_open":
+            col = -1
+        elif tok.type in ("th_open", "td_open"):
+            col += 1
+            content = tokens[i + 1].content.strip().lower() if i + 1 < len(tokens) else ""
+            if header and time_col is None and content.startswith("time"):
+                time_col = col
+            elif not header and col == time_col:
+                tok.attrJoin("class", "time-col")
 
 
 def slugify(heading):
@@ -114,11 +217,21 @@ def _renderer(link_for):
     def table_close(_self, tokens, idx, options, env):
         return "</table></div>\n"
 
+    def code_inline(_self, tokens, idx, options, env):
+        tok = tokens[idx]
+        cls = complexity_class(tok.content)
+        if cls:
+            return f'<span class="cx {cls}">{escapeHtml(tok.content)}</span>'
+        return f"<code>{escapeHtml(tok.content)}</code>"
+
     for level in ("heading_open",):
         md.add_render_rule(level, heading_open)
     md.add_render_rule("fence", fence)
     md.add_render_rule("table_open", table_open)
     md.add_render_rule("table_close", table_close)
+    md.add_render_rule("code_inline", code_inline)
+    md.inline.ruler.before("emphasis", "grind_mark", _mark_rule)
+    md.core.ruler.push("grind_time_cols", _tag_time_columns)
 
     def rewrite_links(state):
         for block in state.tokens:
