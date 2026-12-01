@@ -259,7 +259,39 @@ sorted([3, 1, 2])                     # [1, 2, 3] — returns a NEW sorted list
 [0] * 5                                   # [0, 0, 0, 0, 0] — repetition
 ```
 
-`list.sort()` vs `sorted(list)`: `.sort()` sorts the list **in place** and returns `None`; `sorted(...)` returns a brand-new sorted list and leaves the original untouched. This distinction matters — more on it in [section 15](#15-enumerate-zip-and-sorted).
+### `lst.sort()` vs `sorted(lst)`: sort in place vs a sorted copy
+
+`.sort()` sorts **this** list in place and returns `None`. `sorted(...)` builds a **new** sorted list and leaves the original untouched.
+
+```python
+a = [3, 1, 2]
+b = sorted(a)    # b = [1, 2, 3], a is still [3, 1, 2]
+a.sort()         # a = [1, 2, 3]; the call itself returns None
+a = a.sort()     # BUG: a is now None
+```
+
+| | `lst.sort()` | `sorted(lst)` |
+|---|---|---|
+| What it does | sorts **this** list | builds a **new** sorted list |
+| Returns | `None` | the new list |
+| Original list | changed | unchanged |
+| Works on | ==yellow:lists only ?? `.sort()` is a list method. Tuples, strings, sets, dicts and deques don't have it. NumPy arrays have their own `a.sort()`.== | ==green:anything iterable ?? `sorted()` takes a list, tuple, str, set, dict (its keys), deque or generator, and always gives back a list.== (always returns a list) |
+| Time / extra space | `O(n log n)` / `O(n)` | `O(n log n)` / `O(n)` |
+| `key=` and `reverse=True` | yes | yes |
+| Stable (ties keep their order) | yes | yes |
+| Use it when | you own the list and don't need the old order | you need the old order too, the input isn't a list, or you want `return sorted(x)` |
+
+Both take the same options:
+
+```python
+words = ["banana", "kiwi", "fig"]
+words.sort(key=len)                        # words = ['fig', 'kiwi', 'banana']
+sorted(words, reverse=True)                # ['kiwi', 'fig', 'banana']
+sorted("cab")                              # ['a', 'b', 'c']  <- a list, not a str
+"".join(sorted("cab"))                     # 'abc'
+```
+
+More on `sorted` and `key=` in [section 15](#15-enumerate-zip-and-sorted).
 
 ### `b = a` vs `b = a.copy()`: a second name vs a real copy
 
@@ -318,6 +350,17 @@ a = a.reverse()  # BUG: a is now None
 | Use it when | you want the list itself changed | you need a reversed copy, or `return lst[::-1]` | looping backwards: `for x in reversed(lst)` |
 
 Which types have a `.reverse()` method? Only ==yellow:`list` and `deque` ?? Both are mutable sequences, so they can flip themselves in place. `str` and `tuple` are immutable and can't change, so they have no `.reverse()`.==. For `str` and `tuple`, use `s[::-1]`. A `dict` has no method, but `reversed(d)` walks the keys in reverse insertion order (Python 3.8+). A `set` has no order to reverse. A NumPy array uses `a[::-1]`, which is a view with no copy.
+
+### The pattern behind all of these
+
+| | Changes the list in place, returns `None` | Leaves it alone, gives you something new |
+|---|---|---|
+| Sort | `lst.sort()` | `sorted(lst)`, a new **list** |
+| Reverse | `lst.reverse()` | `lst[::-1]`, a new **list**<br>`reversed(lst)`, an **iterator** |
+| Copy | (not needed) | `lst.copy()`, `lst[:]`, `list(lst)` |
+| Add items | `lst.append(x)`, `lst.extend(xs)`, `lst += xs` | `lst + [x]`, `lst + xs` |
+
+The rule: ==pink:a method that changes the object returns `None` ?? Python does this on purpose, so you can't mistake an in-place change for a copy. If you write `x = lst.sort()` or `x = lst.append(1)`, `x` is `None`, and the mistake shows up quickly.==. So never write `lst = lst.sort()`, `lst = lst.reverse()` or `lst = lst.append(x)`. Call the method on its own line, or use the version that returns something new.
 
 > **Where this goes next:** lists are the backbone of nearly every algorithm you'll write. List comprehensions ([section 17](#17-comprehensions-and-generator-expressions)) are a faster way to *build* a list from a loop.
 
