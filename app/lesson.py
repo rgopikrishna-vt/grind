@@ -16,6 +16,7 @@ Two small extensions make summary tables easy to colour-code without raw HTML:
 - A code span that is only a Big-O complexity (`O(1)`, `O(log n)`, `O(n log n)`, `O(n²)`, ...)
   renders as a coloured badge, one colour per complexity class. In a table with a "Time" column,
   the whole row is tinted with the colour of that row's time complexity.
+- `<br>` (exactly that) is a line break, so a table cell can list alternatives one per line.
 - `==text==` highlights text with a fluorescent marker. `==pink:text==` picks the colour
   (yellow, pink, green, blue, orange, purple; `off` greys out something that isn't supported).
 """
@@ -106,6 +107,16 @@ def _mark_rule(state, silent):
     state.md.inline.tokenize(state)
     state.pos, state.posMax = end + 2, limit
     state.push("mark_close", "mark", -1).markup = "=="
+    return True
+
+
+def _br_rule(state, silent):
+    """Inline rule: a literal <br> is a line break (raw HTML stays off; this is the only tag)."""
+    if not state.src.startswith("<br>", state.pos):
+        return False
+    if not silent:
+        state.push("hardbreak", "br", 0)
+    state.pos += 4
     return True
 
 
@@ -231,6 +242,7 @@ def _renderer(link_for):
     md.add_render_rule("table_close", table_close)
     md.add_render_rule("code_inline", code_inline)
     md.inline.ruler.before("emphasis", "grind_mark", _mark_rule)
+    md.inline.ruler.before("emphasis", "grind_br", _br_rule)
     md.core.ruler.push("grind_time_cols", _tag_time_columns)
 
     def rewrite_links(state):

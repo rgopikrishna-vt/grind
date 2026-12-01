@@ -488,3 +488,5 @@ mark.hl-off code { background: none; color: inherit; }
 .lesson-table:has(th:nth-child(7)) td { min-width: 10.5rem; }
 .lesson-table:has(th:nth-child(7)) td:first-child { min-width: 8.5rem; }
 .lesson-table th:first-child { background: var(--surface-2); }
+/* In the wide comparison table, keep each code snippet on one line. */
+.lesson-table:has(th:nth-child(7)) td code { white-space: nowrap; }
