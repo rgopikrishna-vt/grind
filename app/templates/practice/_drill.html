@@ -1,0 +1,59 @@
+{# A notebook drill: one cell per function. Needs ex, cell_codes, drill_cells, progress, and
+   practice/_assets.html in the page head. #}
+<div class="drill-bar" id="drill-bar">
+  <div class="drill-score"><strong id="score-correct">0</strong> of {{ ex.cells|length }} correct
+    <span class="drill-meter"><span id="score-meter"></span></span>
+  </div>
+  <span class="small muted" id="save-state"></span>
+  <span class="spacer"></span>
+  <button class="btn primary" type="button" id="run-all">▶ Run all</button>
+  <button class="btn ghost" type="button" id="reveal-all">Reveal all answers</button>
+  <button class="btn ghost" type="button" id="stop" hidden>■ Stop</button>
+  <span class="kernel-status small" id="kernel-status" data-status="loading">Starting Python…</span>
+</div>
+
+<div class="notebook drill" id="drill">
+  <section class="cell md-cell">
+    <div class="cell-body prose">{{ ex.prompt|md }}</div>
+  </section>
+
+  {% set ns = namespace(group=None) %}
+  {% for c in ex.cells %}
+  {% if c.group and c.group != ns.group %}{% set ns.group = c.group %}<h2 class="drill-group">{{ c.group }}</h2>{% endif %}
+  <section class="cell drill-cell" data-name="{{ c.name }}" data-state="new" id="cell-{{ c.name }}">
+    <div class="drill-head">
+      <span class="drill-n">[{{ loop.index }}]</span>
+      <span class="drill-task">{{ c.task }}</span>
+      <span class="drill-verdict" aria-live="polite"></span>
+    </div>
+    <textarea aria-label="{{ c.name }}">{{ cell_codes[c.name].rstrip() }}</textarea>
+    <div class="cell-toolbar">
+      <button class="btn run-cell" type="button" title="Shift+Enter runs and moves to the next cell">▶ Run</button>
+      <span class="small muted">Shift+Enter</span>
+      <span class="spacer"></span>
+      <button class="btn ghost small-btn show-answer" type="button">Show answer</button>
+      <button class="btn ghost small-btn reset-cell" type="button">Reset</button>
+    </div>
+    <pre class="output" hidden></pre>
+    <ul class="check-list" hidden></ul>
+    <div class="drill-answer" hidden>
+      <div class="cell-label">Answer</div>
+      <pre class="code"><code></code></pre>
+      <button class="btn ghost small-btn use-answer" type="button">Use this answer</button>
+    </div>
+  </section>
+  {% endfor %}
+
+</div>
+<script>
+  window.DRILL = {
+    id: {{ ex.id|tojson }},
+    setup: {{ ex.setup|tojson }},
+    cells: {{ drill_cells|tojson }},
+    saveUrl: "{{ url_for('practice.save', exercise_id=ex.id) }}",
+    submitUrl: "{{ url_for('practice.submit', exercise_id=ex.id) }}",
+    solutionUrl: "{{ url_for('practice.solution', exercise_id=ex.id) }}",
+    solved: {{ (progress and progress.solved_at is not none)|tojson }}
+  };
+</script>
+<script src="{{ url_for('static', filename='practice/drill.js') }}"></script>

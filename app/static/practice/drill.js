@@ -131,10 +131,7 @@
         line.appendChild(el("span", "muted", "  is False"));
       }
       body.appendChild(line);
-      if (meta.note || meta.hidden) {
-        body.appendChild(el("div", "check-note small muted", (meta.hidden ? "Edge case" : "") +
-          (meta.hidden && meta.note ? ": " : "") + (meta.note || "")));
-      }
+      if (meta.note) body.appendChild(el("div", "check-note small muted", (meta.hidden ? "Edge case: " : "") + meta.note));
       li.appendChild(body);
       cell.list.appendChild(li);
     });
@@ -165,7 +162,7 @@
     reported = true;
     G.api(D.submitUrl, { code: joined(), passed: true }).then(function () {
       lastSaved = joined();
-      $("solved-badge").hidden = false;
+      if ($("solved-badge")) $("solved-badge").hidden = false;
       saveState.textContent = "All correct. Solved!";
     }).catch(function () { reported = false; });
   }
@@ -194,14 +191,33 @@
 
   // ---------- answers ----------
   var answers = null;
-  function showAnswer(cell) {
-    var get = answers ? Promise.resolve(answers) : G.api(D.solutionUrl, {}).then(function (r) { answers = r.cells || {}; return answers; });
-    get.then(function (a) {
-      cell.answer.querySelector("code").textContent = (a[cell.name] || "").replace(/\s+$/, "");
-      cell.answer.hidden = false;
-      cell.root.querySelector(".show-answer").hidden = true;
-    });
+  function getAnswers() {
+    return answers ? Promise.resolve(answers) : G.api(D.solutionUrl, {}).then(function (r) { answers = r.cells || {}; return answers; });
   }
+  function revealAnswer(cell, a) {
+    cell.answer.querySelector("code").textContent = (a[cell.name] || "").replace(/\s+$/, "");
+    cell.answer.hidden = false;
+    cell.root.querySelector(".show-answer").hidden = true;
+  }
+  function showAnswer(cell) {
+    getAnswers().then(function (a) { revealAnswer(cell, a); });
+  }
+
+  // Reveal every answer at once (the button becomes "Hide all answers").
+  var revealBtn = $("reveal-all"), revealed = false;
+  revealBtn.addEventListener("click", function () {
+    if (revealed) {
+      cells.forEach(function (c) { c.answer.hidden = true; c.root.querySelector(".show-answer").hidden = false; });
+      revealed = false;
+      revealBtn.textContent = "Reveal all answers";
+      return;
+    }
+    getAnswers().then(function (a) {
+      cells.forEach(function (c) { revealAnswer(c, a); });
+      revealed = true;
+      revealBtn.textContent = "Hide all answers";
+    });
+  });
 
   // ---------- on load: re-check the cells you already wrote, so their verdicts come back ----------
   updateScore();

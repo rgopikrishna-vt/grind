@@ -70,7 +70,7 @@ def test_python_basics_topic(app):
     t = topics["python-basics"]
     assert t["title"] == "Python Basics"
     assert len(t["lesson"]["sections"]) == 33  # the Table of Contents is dropped
-    assert [e["id"] for e in t["exams"]] == ["python-basics"]
+    assert [e["id"] for e in t["exams"]] == ["python-basics", "python-operations"]
     assert len(t["exercises"]) == 55
     assert all(ex["lesson"] is not None for ex in t["exercises"]), "every exercise links to a lesson section"
     assert app.extensions["exams"]["python-basics"]["topic_id"] == "python-basics"
@@ -167,12 +167,13 @@ def test_home_and_overview(client):
     home = client.get("/").get_data(as_text=True)
     assert "Python Basics" in home and "0/33 sections read" in home and "0/55 exercises solved" in home
     page = client.get(TOPIC).get_data(as_text=True)
-    for text in ("Lesson", "Practice", "Quiz", "Start: What Is Python, and How Do You Run It", "130 questions"):
+    for text in ("Lesson", "Practice", "Quizzes", "Start: What Is Python, and How Do You Run It", "130 questions", "65 questions"):
         assert text in page
     assert client.get("/topics/nope").status_code == 404
-    assert client.get(f"{TOPIC}/quiz").headers["Location"].endswith("/exams/python-basics")
-    exam = client.get("/exams/python-basics").get_data(as_text=True)
-    assert 'class="active" aria-current="page">Quiz' in exam
+    quizzes = client.get(f"{TOPIC}/quiz").get_data(as_text=True)
+    assert "/exams/python-basics" in quizzes and "/exams/python-operations" in quizzes
+    exam = client.get("/exams/python-operations").get_data(as_text=True)
+    assert 'class="active" aria-current="page">Quizzes' in exam and "Basic operations on every data type" in exam
 
 
 def test_lesson_reading_progress(client):

@@ -259,7 +259,108 @@ sorted([3, 1, 2])                     # [1, 2, 3] — returns a NEW sorted list
 [0] * 5                                   # [0, 0, 0, 0, 0] — repetition
 ```
 
-`list.sort()` vs `sorted(list)`: `.sort()` sorts the list **in place** and returns `None`; `sorted(...)` returns a brand-new sorted list and leaves the original untouched. This distinction matters — more on it in [section 15](#15-enumerate-zip-and-sorted).
+### `lst.sort()` vs `sorted(lst)`: sort in place vs a sorted copy
+
+`.sort()` sorts **this** list in place and returns `None`. `sorted(...)` builds a **new** sorted list and leaves the original untouched.
+
+```python
+a = [3, 1, 2]
+b = sorted(a)    # b = [1, 2, 3], a is still [3, 1, 2]
+a.sort()         # a = [1, 2, 3]; the call itself returns None
+a = a.sort()     # BUG: a is now None
+```
+
+| | `lst.sort()` | `sorted(lst)` |
+|---|---|---|
+| What it does | sorts **this** list | builds a **new** sorted list |
+| Returns | `None` | the new list |
+| Original list | changed | unchanged |
+| Works on | ==yellow:lists only ?? `.sort()` is a list method. Tuples, strings, sets, dicts and deques don't have it. NumPy arrays have their own `a.sort()`.== | ==green:anything iterable ?? `sorted()` takes a list, tuple, str, set, dict (its keys), deque or generator, and always gives back a list.== (always returns a list) |
+| Time / extra space | `O(n log n)` / `O(n)` | `O(n log n)` / `O(n)` |
+| `key=` and `reverse=True` | yes | yes |
+| Stable (ties keep their order) | yes | yes |
+| Use it when | you own the list and don't need the old order | you need the old order too, the input isn't a list, or you want `return sorted(x)` |
+
+Both take the same options:
+
+```python
+words = ["banana", "kiwi", "fig"]
+words.sort(key=len)                        # words = ['fig', 'kiwi', 'banana']
+sorted(words, reverse=True)                # ['kiwi', 'fig', 'banana']
+sorted("cab")                              # ['a', 'b', 'c']  <- a list, not a str
+"".join(sorted("cab"))                     # 'abc'
+```
+
+More on `sorted` and `key=` in [section 15](#15-enumerate-zip-and-sorted).
+
+### `b = a` vs `b = a.copy()`: a second name vs a real copy
+
+`b = a` copies **nothing**. It gives the same list a second name, so a change made through either name shows up in both. `a.copy()` builds a **new** list holding the same items.
+
+```python
+a = [1, 2, 3]
+b = a            # same object:  b is a  -> True
+b.append(4)
+print(a)         # [1, 2, 3, 4]  <- a changed too: there is only one list
+
+a = [1, 2, 3]
+c = a.copy()     # new object:   c is a  -> False   (same as a[:] or list(a))
+c.append(4)
+print(a)         # [1, 2, 3]     <- a is untouched
+```
+
+| | `b = a` | `b = a.copy()` |
+|---|---|---|
+| What you get | the **same** list, a second name | a **new** list, same items |
+| Time / extra space | `O(1)` / `O(1)` | `O(n)` / `O(n)` |
+| `b.append(4)` changes `a`? | ==pink:yes ?? There is only one list object. `a` and `b` are two labels on it, so any change through `b` is a change to `a`.== | ==green:no ?? `b` is a separate list, so appending to it leaves `a` alone.== |
+| `b is a` | `True` | `False` |
+
+**The catch: `.copy()` is shallow.** It copies the outer list, but the items inside are shared. With nested lists, a change to an inner list still shows up in both:
+
+```python
+grid = [[0, 0], [0, 0]]
+g2 = grid.copy()
+g2[0][0] = 9
+print(grid)      # [[9, 0], [0, 0]]  <- the inner rows are shared
+
+import copy
+g3 = copy.deepcopy(grid)        # copies every level: fully independent
+g4 = [row[:] for row in grid]   # same result for a 2-D list, and faster
+```
+
+The same rule applies when you pass a list to a function: the function gets **the same list**, not a copy. So `lst.append(x)` inside a function changes the caller's list, with no `return` needed.
+
+### `lst.reverse()` vs `lst[::-1]`: reverse in place vs a reversed copy
+
+Both give the same order, but they are not the same operation:
+
+```python
+a = [1, 2, 3]
+b = a[::-1]      # b = [3, 2, 1], a is still [1, 2, 3]
+a.reverse()      # a = [3, 2, 1]; the call itself returns None
+a = a.reverse()  # BUG: a is now None
+```
+
+| | `lst.reverse()` | `lst[::-1]` | `reversed(lst)` |
+|---|---|---|---|
+| What it does | flips **this** list | builds a **new** reversed list | lazy iterator, no copy |
+| Returns | `None` | the new list | an iterator |
+| Time / extra space | `O(n)` / `O(1)` | `O(n)` / `O(n)` | `O(1)` to start / `O(1)` |
+| Use it when | you want the list itself changed | you need a reversed copy, or `return lst[::-1]` | looping backwards: `for x in reversed(lst)` |
+
+Which types have a `.reverse()` method? Only ==yellow:`list` and `deque` ?? Both are mutable sequences, so they can flip themselves in place. `str` and `tuple` are immutable and can't change, so they have no `.reverse()`.==. For `str` and `tuple`, use `s[::-1]`. A `dict` has no method, but `reversed(d)` walks the keys in reverse insertion order (Python 3.8+). A `set` has no order to reverse. A NumPy array uses `a[::-1]`, which is a view with no copy.
+
+### The pattern behind all of these
+
+| | Changes the list in place, returns `None` | Leaves it alone, gives you something new |
+|---|---|---|
+| Sort | `lst.sort()` | `sorted(lst)`, a new **list** |
+| Reverse | `lst.reverse()` | `lst[::-1]`, a new **list**<br>`reversed(lst)`, an **iterator** |
+| Copy | (not needed) | `lst.copy()`, `lst[:]`, `list(lst)` |
+| Add items | `lst.append(x)`, `lst.extend(xs)`, `lst += xs` | `lst + [x]`, `lst + xs` |
+
+The rule: ==pink:a method that changes the object returns `None` ?? Python does this on purpose, so you can't mistake an in-place change for a copy. If you write `x = lst.sort()` or `x = lst.append(1)`, `x` is `None`, and the mistake shows up quickly.==. So never write `lst = lst.sort()`, `lst = lst.reverse()` or `lst = lst.append(x)`. Call the method on its own line, or use the version that returns something new.
 
 > **Where this goes next:** lists are the backbone of nearly every algorithm you'll write. List comprehensions ([section 17](#17-comprehensions-and-generator-expressions)) are a faster way to *build* a list from a loop.
 
@@ -498,6 +599,35 @@ More string methods you'll use constantly:
 ord("a")                             # 97 — character -> its numeric code
 chr(97)                                # 'a' — numeric code -> character, the reverse of ord()
 ```
+
+### `s.split()` vs `s.split(" ")`
+
+They look the same, but they behave differently as soon as there is extra whitespace.
+
+- `s.split(" ")` cuts at **every single space**. Two spaces in a row leave an empty string `''` between them, and a space at either end leaves an `''` at that end.
+- `s.split()` with **no argument** treats any run of whitespace (spaces, tabs, newlines, however many) as one separator and ignores whitespace at the ends. It never gives you empty strings.
+
+```python
+s = "  to be  or "
+s.split(" ")      # ['', '', 'to', 'be', '', 'or', '']
+s.split()         # ['to', 'be', 'or']
+
+"a  b".split(" ")   # ['a', '', 'b']
+"a\tb\nc".split()   # ['a', 'b', 'c'] — tabs and newlines count as whitespace too
+"".split()          # []
+"".split(" ")       # ['']
+"a,b,,c".split(",") # ['a', 'b', '', 'c'] — with a separator, empty fields are kept
+```
+
+| | `s.split()` | `s.split(" ")` |
+|---|---|---|
+| Splits on | any run of whitespace | exactly one space each time |
+| Double spaces | ==green:treated as one ?? Runs of whitespace collapse, so you only get real words.== | ==pink:give `''` ?? Each space is its own cut, so the gap between two spaces becomes an empty string.== |
+| Leading/trailing spaces | ignored | give `''` at the ends |
+| Tabs, newlines | split on them | left inside the words |
+| Use it for | ==green:getting words ?? This is the one you want for "split a sentence into words".== | data where that exact character divides fields, like `","` in CSV |
+
+**Rule of thumb:** to get words, call `split()` with no argument. Pass a separator only when that exact character divides the fields, and then the empty pieces are real (empty) fields you want to keep.
 
 **Why `"".join(pieces)` beats building a string with `+=` in a loop:** both approaches end up creating a new string — immutability (section 6) is never violated either way. The difference is *how much copying happens along the way* before you get there.
 

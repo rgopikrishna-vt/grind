@@ -25,10 +25,18 @@
       <div class="lesson prose">{{ sec.html }}</div>
     </div>
 
-    {% if sec.exercises %}
+    {% if sec.exercises or sec.drill %}
     <section class="card practice-these">
       <h3>Practice this</h3>
       <ul class="ex-list">
+      {% if sec.drill %}
+        {% set st = states.get(sec.drill.id, 'new') %}
+        <li class="ex-row {{ st }}">
+          <span class="ex-state" title="{{ {'solved': 'Solved', 'started': 'Started', 'new': 'Not started'}[st] }}">{{ {'solved': '✓', 'started': '•', 'new': ''}[st] }}</span>
+          <a class="ex-title" href="{{ url_for('practice.exercise', exercise_id=sec.drill.id) }}">{{ sec.drill.title }}</a>
+          <span class="pill drill-pill">{{ sec.drill.cells|length }} cells</span>
+        </li>
+      {% endif %}
       {% for ex in sec.exercises %}
         {% set st = states.get(ex.id, 'new') %}
         <li class="ex-row {{ st }}">

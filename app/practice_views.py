@@ -61,38 +61,42 @@ def index():
     return redirect(url_for("views.dashboard"))
 
 
+def drill_context(ex, p):
+    """Template values for a notebook drill: each cell's current code (the user's saved answer,
+    or the starter) and what the page script needs. Answers stay on the server until asked for."""
+    code = p["code"] if p and p["code"] is not None else ex["starter"]
+    saved = split_functions(code)
+    cell_codes = {}
+    for c in ex["cells"]:
+        mine = saved.get(c["name"])
+        cell_codes[c["name"]] = c["starter"] if mine is None else cell_code(mine)
+    return {
+        "ex": ex,
+        "progress": p,
+        "cell_codes": cell_codes,
+        "drill_cells": [{"name": c["name"], "starter": c["starter"], "checks": c["checks"]} for c in ex["cells"]],
+    }
+
+
 @bp.route("/practice/<exercise_id>")
 @login_required
 def exercise(exercise_id):
     ex = get_exercise(exercise_id) or abort(404)
-    p = _progress(exercise_id)
     topic = get_topic(ex["topic_id"])
-    ids = [e["id"] for e in topic["exercises"]]
-    i = ids.index(exercise_id)
     section = topic["lesson"]["by_number"].get(ex["lesson"]) if topic["lesson"] and ex["lesson"] else None
-    code = p["code"] if p and p["code"] is not None else ex["starter"]
-    cell_codes = None
-    if ex["layout"] == "cells":
-        saved = split_functions(code)
-        cell_codes = {}
-        for c in ex["cells"]:
-            mine = saved.get(c["name"])
-            cell_codes[c["name"]] = c["starter"] if mine is None else cell_code(mine)
-    return render_template(
-        "practice/drill.html" if cell_codes is not None else "practice/exercise.html",
-        cell_codes=cell_codes,
-        # What the page script needs per cell; the answers stay on the server until asked for.
-        drill_cells=[
-            {"name": c["name"], "starter": c["starter"], "checks": c["checks"]} for c in ex.get("cells", [])
-        ],
-        ex=ex,
+    p = _progress(exercise_id)
+    ids = [e["id"] for e in (topic["drills"] if ex.get("is_drill") else topic["exercises"])]
+    i = ids.index(exercise_id)
+    common = dict(
         topic=topic,
         lesson_section=section,
-        progress=p,
-        code=code,
         prev_id=ids[i - 1] if i > 0 else None,
         next_id=ids[i + 1] if i + 1 < len(ids) else None,
     )
+    if ex["layout"] == "cells":
+        return render_template("practice/drill.html", **drill_context(ex, p), **common)
+    code = p["code"] if p and p["code"] is not None else ex["starter"]
+    return render_template("practice/exercise.html", ex=ex, progress=p, code=code, **common)
 
 
 @bp.route("/practice/<exercise_id>/save", methods=("POST",))
