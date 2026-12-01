@@ -1203,7 +1203,9 @@ From there, the real target is **[NeetCode 250 Solutions.md](NeetCode%20250%20So
 
 Everything from sections 6–10, 23, 24 and 28 on one page: how to do each everyday operation on each built-in data type (plus `deque`, NumPy arrays and `heapq`), and what it costs. Read the first table across a row to compare types; read the per-type tables below it for **space** cost and the gotchas.
 
-**Colour key: complexity**
+**Mutability:** ✏️ **mutable** types change in place (`append`, `x[i] = v`, `add`). 🔒 **Immutable** types never change: every "change" builds a new object, which is why they can be dict keys and set members.
+
+**Colour key: complexity** (solid round badges)
 
 - `O(1)` constant: the same cost for 10 items or 10 million.
 - `O(1)*` amortized constant: almost always `O(1)`, with an occasional `O(n)` resize that averages out.
@@ -1214,7 +1216,7 @@ Everything from sections 6–10, 23, 24 and 28 on one page: how to do each every
 
 In the per-type tables, **each row takes the colour of its time complexity**, so you can spot the slow operations from across the room.
 
-**Colour key: highlights**
+**Colour key: highlights** (underlined marker on the text, never a round badge)
 
 - ==pink:Pink: a gotcha or trap== that bites people in interviews.
 - ==yellow:Yellow: a must-remember fact.==
@@ -1230,6 +1232,7 @@ Letters: **n** = items in the container, **k** = items added, removed or touched
 
 | Operation | `list` | `tuple` | `str` | `dict` | `set` | `deque` | NumPy `ndarray` |
 |---|---|---|---|---|---|---|---|
+| **Mutable?** | ✏️ **Mutable** | 🔒 **Immutable** (but a list inside it can still change) | 🔒 **Immutable** | ✏️ **Mutable** (keys must be immutable) | ✏️ **Mutable** (items must be immutable; `frozenset` is the immutable twin) | ✏️ **Mutable** | ✏️ **Mutable** values, fixed size and dtype |
 | **Empty declaration** | `[]` · `list()` `O(1)` | `()` · `tuple()` `O(1)` | `""` · `str()` `O(1)` | `{}` · `dict()` `O(1)` | ==pink:`set()` only: `{}` is an empty dict!== `O(1)` | `deque()` `O(1)` | `np.array([])` · `np.zeros(n)` `O(n)` ==pink:`np.empty(n)` is garbage, not zeros== |
 | **Build from items** | `[1, 2]` · `list(it)` `O(n)` | `(1, 2)` · `tuple(it)` `O(n)` ==pink:one item needs a comma: `(x,)`== | `"ab"` · `"".join(parts)` `O(n)` | `{"a": 1}` · `dict(zip(ks, vs))` `O(n)` | `{1, 2}` · `set(it)` (drops duplicates) `O(n)` | `deque(it)` · `deque(it, maxlen=k)` `O(n)` | `np.array(lst)` · `np.arange(n)` `O(n)` |
 | **Fill with n copies** | `[0] * n` `O(n)` ==pink:`[[0] * m] * n` shares ONE inner list== | `(0,) * n` `O(n)` | `"-" * n` `O(n)` | `dict.fromkeys(ks, 0)` `O(n)` ==pink:a mutable default is shared by every key== | ==off:no duplicates== | `deque([0] * n)` `O(n)` | `np.full(n, 7)` · `np.zeros((r, c))` `O(n)` |
@@ -1263,7 +1266,7 @@ Letters: **n** = items in the container, **k** = items added, removed or touched
 | **Item types** | anything, mixed | anything, mixed | characters only | keys hashable, values anything | hashable only | anything, mixed | ==blue:ONE dtype for all items== |
 | **Memory per item** | pointer + spare capacity | pointer, no spare capacity | 1–4 bytes per char | ==pink:largest== (hash table with empty slots) | large (hash table) | pointer, in 64-item blocks | ==green:smallest: raw values (8 bytes per int64)== |
 
-### `list`, operation by operation
+### ✏️ `list` (mutable), operation by operation
 
 | Operation | Code | Time | Space | Notes |
 |---|---|---|---|---|
@@ -1294,7 +1297,7 @@ Letters: **n** = items in the container, **k** = items added, removed or touched
 | Clear | `lst.clear()` | `O(n)` | `O(1)` | |
 | Equality | `a == b` | `O(n)` | `O(1)` | item by item, in order |
 
-### `tuple`, operation by operation
+### 🔒 `tuple` (immutable), operation by operation
 
 | Operation | Code | Time | Space | Notes |
 |---|---|---|---|---|
@@ -1314,7 +1317,7 @@ Letters: **n** = items in the container, **k** = items added, removed or touched
 | A list inside a tuple | `t = ([1], 2)` · `t[0].append(3)` | `O(1)*` | `O(1)*` | ==pink:works! The tuple can't change, the list inside it can== |
 | Compare | `(1, 5) < (2, 0)` | `O(n)` | `O(1)` | ==purple:item by item, left to right: sort by several keys with `key=lambda p: (p.age, p.name)`== |
 
-### `str`, operation by operation
+### 🔒 `str` (immutable), operation by operation
 
 | Operation | Code | Time | Space | Notes |
 |---|---|---|---|---|
@@ -1341,7 +1344,7 @@ Letters: **n** = items in the container, **k** = items added, removed or touched
 | Number ↔ string | `int("42")` · `str(42)` · `f"{x:.2f}"` | `O(n)` | `O(n)` | n = number of digits ==orange:`int("4.2")` raises `ValueError`== |
 | Hash | `hash(s)` | `O(n)` | `O(1)` | computed once, then cached on the string |
 
-### `dict`, operation by operation
+### ✏️ `dict` (mutable), operation by operation
 
 | Operation | Code | Time | Space | Notes |
 |---|---|---|---|---|
@@ -1372,7 +1375,7 @@ Letters: **n** = items in the container, **k** = items added, removed or touched
 | Unhashable key | `d[[1, 2]] = 0` | ==off:not allowed== | | ==orange:`TypeError`: use a tuple `d[(1, 2)]`== |
 | Equality | `a == b` | `O(n)` | `O(1)` | ==blue:insertion order is ignored for `==`== |
 
-### `set`, operation by operation
+### ✏️ `set` (mutable), operation by operation
 
 | Operation | Code | Time | Space | Notes |
 |---|---|---|---|---|
@@ -1399,7 +1402,7 @@ Letters: **n** = items in the container, **k** = items added, removed or touched
 | Set of sets | `{frozenset(a), frozenset(b)}` | `O(n)` | `O(n)` | `frozenset` is the immutable, hashable set |
 | 1 and True | `{1, True, 1.0}` | `O(1)` | `O(1)` | ==pink:is `{1}`: `1 == True == 1.0` and they hash the same== |
 
-### `collections.deque`, operation by operation
+### ✏️ `collections.deque` (mutable), operation by operation
 
 | Operation | Code | Time | Space | Notes |
 |---|---|---|---|---|
@@ -1420,7 +1423,7 @@ Letters: **n** = items in the container, **k** = items added, removed or touched
 | Sort / reverse | `sorted(dq)` · `dq.reverse()` | `O(n log n)` | `O(n)` | no `.sort()` method |
 | Monotonic queue | pop from the back while smaller, `popleft` when out of window | `O(n)` | `O(k)` | ==purple:sliding window maximum, every item in and out once== |
 
-### NumPy `ndarray`, operation by operation
+### ✏️ NumPy `ndarray` (mutable), operation by operation
 
 | Operation | Code | Time | Space | Notes |
 |---|---|---|---|---|

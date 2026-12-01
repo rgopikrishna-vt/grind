@@ -6,9 +6,16 @@
 <div class="lesson-layout">
   <aside class="lesson-side">
     <details class="toc-box" open>
-      <summary><strong>{{ lesson.title }}</strong> <span class="small muted">{{ done|length }}/{{ lesson.sections|length }} read</span></summary>
+      <summary title="Show or hide the section list"><strong>{{ lesson.title }}</strong> <span class="small muted">{{ done|length }}/{{ lesson.sections|length }} read</span></summary>
       {% include "topics/_lesson_toc.html" %}
     </details>
+    <script>
+    (function () {  // set the fold state before the page paints, so the layout doesn't jump
+      var box = document.currentScript.previousElementSibling, saved = null;
+      try { saved = localStorage.getItem("lesson-toc"); } catch (e) {}
+      if (window.matchMedia("(max-width: 900px)").matches || saved === "closed") box.open = false;
+    })();
+    </script>
   </aside>
 
   <article class="lesson-main">
@@ -70,10 +77,14 @@
       form.submit();
     });
   });
-  // On narrow screens, start with the section list folded so the reading comes first.
-  if (window.matchMedia("(max-width: 900px)").matches) {
-    var box = document.querySelector(".toc-box");
-    if (box) box.open = false;
+  // The section list folds away to give the lesson the full width. On wide screens the
+  // choice is remembered; on narrow screens it starts folded so the reading comes first.
+  var box = document.querySelector(".toc-box");
+  if (box) {
+    box.addEventListener("toggle", function () {
+      if (window.matchMedia("(max-width: 900px)").matches) return;
+      try { localStorage.setItem("lesson-toc", box.open ? "open" : "closed"); } catch (e) {}
+    });
   }
 })();
 </script>
