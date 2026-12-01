@@ -1218,15 +1218,15 @@ Every table is split into the same groups of actions: 🧠 about the type, 🆕 
 
 In the per-type tables, **each row takes the colour of its time complexity**, so you can spot the slow operations from across the room.
 
-**Colour key: highlights** (underlined marker on the text, never a round badge)
+**Colour key: highlights** (underlined marker on the text, never a round badge) Click or tap any highlight to see why.
 
-- ==pink:Pink: a gotcha or trap== that bites people in interviews.
-- ==yellow:Yellow: a must-remember fact.==
-- ==green:Green: the right tool, or the fix for a trap.==
-- ==orange:Orange: this raises an exception.==
-- ==blue:Blue: version-specific or NumPy-specific behaviour.==
-- ==purple:Purple: an interview favourite pattern.==
-- ==off:Grey: doesn't exist for this type.==
+- ==pink:Pink: a gotcha or trap ?? Code that looks right but does something else. These are the bugs interviewers love to probe.== that bites people in interviews.
+- ==yellow:Yellow: a must-remember fact. ?? A core fact that most of the other costs follow from. Worth memorising.==
+- ==green:Green: the right tool, or the fix for a trap. ?? The idiomatic way to do it, usually the fix for a pink gotcha nearby.==
+- ==orange:Orange: this raises an exception. ?? The operation raises an exception instead of returning a value. Know which one, so you can guard it or catch it.==
+- ==blue:Blue: version-specific or NumPy-specific behaviour. ?? Behaviour that depends on the Python version, or where NumPy differs from plain Python.==
+- ==purple:Purple: an interview favourite pattern. ?? A pattern that comes up again and again in interview problems.==
+- ==off:Grey: doesn't exist for this type. ?? The operation isn't available for this type. The cell usually says what to do instead.==
 
 Letters: **n** = items in the container, **k** = items added, removed or touched, **m** = items in the *other* container. Every dict and set `O(1)` is the **average** case: with pathological hash collisions it degrades to `O(n)`, which you can ignore in practice (section 29).
 
@@ -1239,46 +1239,46 @@ The first row shows what each object actually looks like in memory in CPython, t
 | Operation | `list` | `tuple` | `str` | `dict` | `set` | `deque` | NumPy `ndarray` |
 |---|---|---|---|---|---|---|---|
 | 🧠 **About the type** | | | | | | | |
-| **How CPython stores it** (64-bit) | **Object:** header, `ob_size` (the length), `allocated` (the capacity), pointer to an item array<br>**Item array:** a separate block of 8-byte pointers, one per item. The items live elsewhere as their own objects.<br>==yellow:`len` reads `ob_size`; `lst[i]` is "start + 8 × i"==<br>Spare slots (about 1/8 extra) make `append` `O(1)*` | **One block:** header, `ob_size` (the length), then the item pointers stored inline<br>No capacity field and no spare slots, because it can never grow<br>==yellow:`len` reads `ob_size`; `t[i]` is "start + 8 × i"== | **One block:** header, `length`, cached `hash` (−1 until first used), flags, then the characters inline<br>==yellow:Each character takes 1, 2 or 4 bytes, chosen by the widest character in the string (PEP 393).== Fixed width makes `s[i]` `O(1)`<br>`len` reads `length`; `hash(s)` is computed once, then cached | **Object:** header, `ma_used` (the count), pointer to a keys table<br>**Keys table:** a sparse **index** array (slots, about 1/3 empty) pointing into a dense **entries** array of (hash, key pointer, value pointer) in insertion order<br>==yellow:the dense entries array is why dicts keep insertion order==<br>Grows when 2/3 full; a delete leaves a dummy marker | **Object:** header, `used` (the count), `fill`, `mask`, pointer to a table<br>**Table:** one sparse array of (hash, key pointer) slots, no separate entries array<br>==yellow:no dense array, so no order==<br>Grows when 3/5 full; small sets use a built-in 8-slot table | **Object:** header, `len`, `maxlen`, pointers to the leftmost and rightmost block plus an index into each<br>**Blocks:** a doubly linked chain, each holding 64 item pointers<br>==yellow:both ends are always one step away, so `O(1)`; the middle needs a walk== | **Object:** header, `dtype` (item type and size), `shape`, `strides` (bytes to step in each dimension), flags, `base`, data pointer<br>**Data:** ONE contiguous buffer of raw values, no Python object per item<br>==yellow:a view is a new header pointing into the same buffer with other shape, strides and offset== |
+| **How CPython stores it** (64-bit) | **Object:** header, `ob_size` (the length), `allocated` (the capacity), pointer to an item array<br>**Item array:** a separate block of 8-byte pointers, one per item. The items live elsewhere as their own objects.<br>==yellow:`len` reads `ob_size`; `lst[i]` is "start + 8 × i" ?? The length is a stored field, so `len()` never counts. The pointers sit side by side, so the address of item i is simple arithmetic: no walking. That's why both are `O(1)`.==<br>Spare slots (about 1/8 extra) make `append` `O(1)*` | **One block:** header, `ob_size` (the length), then the item pointers stored inline<br>No capacity field and no spare slots, because it can never grow<br>==yellow:`len` reads `ob_size`; `t[i]` is "start + 8 × i" ?? Same as a list: the length is a stored field and the item pointers sit side by side, so `len(t)` and `t[i]` are `O(1)` arithmetic.== | **One block:** header, `length`, cached `hash` (−1 until first used), flags, then the characters inline<br>==yellow:Each character takes 1, 2 or 4 bytes, chosen by the widest character in the string (PEP 393). ?? `"abc"` uses 1 byte per character. Add one `é` and it is still 1 byte (Latin-1). Add one emoji and EVERY character takes 4 bytes. Because all characters in one string have the same width, `s[i]` is `O(1)`.== Fixed width makes `s[i]` `O(1)`<br>`len` reads `length`; `hash(s)` is computed once, then cached | **Object:** header, `ma_used` (the count), pointer to a keys table<br>**Keys table:** a sparse **index** array (slots, about 1/3 empty) pointing into a dense **entries** array of (hash, key pointer, value pointer) in insertion order<br>==yellow:the dense entries array is why dicts keep insertion order ?? New items are appended to the end of the entries array. Iterating walks that array front to back, so you get insertion order. The sparse index only stores positions into it, which keeps the memory overhead small. Guaranteed since Python 3.7.==<br>Grows when 2/3 full; a delete leaves a dummy marker | **Object:** header, `used` (the count), `fill`, `mask`, pointer to a table<br>**Table:** one sparse array of (hash, key pointer) slots, no separate entries array<br>==yellow:no dense array, so no order ?? A set stores items directly in hash slots, scattered by their hash. Iteration walks the slots, so the order depends on the hashes and the table size, not on when you added items.==<br>Grows when 3/5 full; small sets use a built-in 8-slot table | **Object:** header, `len`, `maxlen`, pointers to the leftmost and rightmost block plus an index into each<br>**Blocks:** a doubly linked chain, each holding 64 item pointers<br>==yellow:both ends are always one step away, so `O(1)`; the middle needs a walk ?? The deque keeps pointers to its first and last block. Reaching the middle means hopping block by block (64 items each), so `dq[i]` in the middle is `O(n)`.== | **Object:** header, `dtype` (item type and size), `shape`, `strides` (bytes to step in each dimension), flags, `base`, data pointer<br>**Data:** ONE contiguous buffer of raw values, no Python object per item<br>==yellow:a view is a new header pointing into the same buffer with other shape, strides and offset ?? `a[::2]` doesn't copy anything. It makes a new array header with the same data pointer and a stride of 2 items, which is why slicing is `O(1)` and why writes through the view change the original.== |
 | **Mutable?** | ✏️ **Mutable** | 🔒 **Immutable** (but a list inside it can still change) | 🔒 **Immutable** | ✏️ **Mutable** (keys must be immutable) | ✏️ **Mutable** (items must be immutable; `frozenset` is the immutable twin) | ✏️ **Mutable** | ✏️ **Mutable** values, fixed size and dtype |
-| **Keeps order?** | yes | yes | yes | ==blue:yes, insertion order (3.7+)== | ==pink:no== | yes | yes |
-| **Index by position?** | yes | yes | yes | ==off:no: `d[0]` means the key 0== | ==off:no== | yes, but only the ends are fast | yes, also 2-D: `a[r, c]` |
-| **Duplicates?** | yes | yes | yes | keys: no<br>values: yes | ==yellow:no== | yes | yes |
-| **Hashable (dict key / set item)?** | ==orange:no== | ==green:yes, if every item is== | yes | ==orange:no== | ==orange:no==<br>(`frozenset`: yes) | ==orange:no== | ==orange:no== |
-| **Item types** | anything, mixed | anything, mixed | characters only | keys: hashable only<br>values: anything | hashable only | anything, mixed | ==blue:ONE dtype for all items== |
-| **Memory per item** | a pointer, plus spare capacity | a pointer, no spare capacity | 1 to 4 bytes per character | ==pink:largest== (a hash table with empty slots) | large (a hash table) | a pointer, in blocks of 64 | ==green:smallest: raw values, 8 bytes per int64== |
+| **Keeps order?** | yes | yes | yes | ==blue:yes, insertion order (3.7+) ?? Since Python 3.7, dicts are guaranteed to iterate in the order keys were first inserted. Updating an existing key keeps its position; deleting and re-adding moves it to the end.== | ==pink:no ?? Sets have no order. `for x in {3, 1, 2}` may print in any order, and the order can change as the set grows. If you need order, sort it or use a dict.== | yes | yes |
+| **Index by position?** | yes | yes | yes | ==off:no: `d[0]` means the key 0 ?? Dicts have no positions. `d[0]` looks up the KEY `0` (and raises `KeyError` if there isn't one). To get the first inserted key, use `next(iter(d))`.== | ==off:no ?? Sets have no positions, so there's no `st[0]`. Use `x in st` to test membership, or `next(iter(st))` for some item.== | yes, but only the ends are fast | yes, also 2-D: `a[r, c]` |
+| **Duplicates?** | yes | yes | yes | keys: no<br>values: yes | ==yellow:no ?? A set keeps only one copy of each value. `set([1, 1, 2])` is `{1, 2}`, which makes it the go-to tool for removing duplicates.== | yes | yes |
+| **Hashable (dict key / set item)?** | ==orange:no ?? Mutable containers can't be hashed: if their contents changed, their hash would change and a dict or set could no longer find them. `hash([1])` raises `TypeError: unhashable type`.== | ==green:yes, if every item is ?? `(1, "a")` is hashable, so it can be a dict key: great for grid coordinates like `seen.add((r, c))`. `(1, [2])` is not, because the list inside it could change.== | yes | ==orange:no ?? Mutable containers can't be hashed: if their contents changed, their hash would change and a dict or set could no longer find them. `hash([1])` raises `TypeError: unhashable type`.== | ==orange:no ?? Mutable containers can't be hashed: if their contents changed, their hash would change and a dict or set could no longer find them. `hash([1])` raises `TypeError: unhashable type`.==<br>(`frozenset`: yes) | ==orange:no ?? Mutable containers can't be hashed: if their contents changed, their hash would change and a dict or set could no longer find them. `hash([1])` raises `TypeError: unhashable type`.== | ==orange:no ?? Mutable containers can't be hashed: if their contents changed, their hash would change and a dict or set could no longer find them. `hash([1])` raises `TypeError: unhashable type`.== |
+| **Item types** | anything, mixed | anything, mixed | characters only | keys: hashable only<br>values: anything | hashable only | anything, mixed | ==blue:ONE dtype for all items ?? Every item has the same type and size (for example int64 or float64). That's what lets NumPy store raw values side by side and run maths on them in C.== |
+| **Memory per item** | a pointer, plus spare capacity | a pointer, no spare capacity | 1 to 4 bytes per character | ==pink:largest ?? A dict stores a sparse index plus entries of (hash, key, value), and keeps at least a third of its slots empty to stay fast. Expect roughly 3 to 5 times a list's memory for the same number of items.== (a hash table with empty slots) | large (a hash table) | a pointer, in blocks of 64 | ==green:smallest: raw values, 8 bytes per int64 ?? No per-item Python object and no pointer: one million int64 values take 8 MB, versus about 36 MB for a list of ints (8 MB of pointers plus 28 bytes per int object).== |
 | 🆕 **Create** | | | | | | | |
-| **Empty declaration** | `O(1)`<br>`[]`<br>or `list()` | `O(1)`<br>`()`<br>or `tuple()` | `O(1)`<br>`""`<br>or `str()` | `O(1)`<br>`{}`<br>or `dict()` | `O(1)`<br>`set()`<br>==pink:not `{}`: that is an empty dict!== | `O(1)`<br>`deque()` | `O(n)`<br>`np.zeros(n)`<br>or `np.array([])`<br>==pink:`np.empty(n)` is garbage, not zeros== |
-| **Create with items** | `O(n)`<br>literal: `[1, 2]`<br>from any iterable: `list(it)` | `O(n)`<br>literal: `(1, 2)`<br>from any iterable: `tuple(it)`<br>==pink:one item needs a comma: `(x,)`== | `O(n)`<br>literal: `"ab"`<br>from pieces: `"".join(parts)` | `O(n)`<br>literal: `{"a": 1}`<br>from two lists: `dict(zip(keys, vals))` | `O(n)`<br>literal: `{1, 2}`<br>from any iterable: `set(it)` (drops duplicates) | `O(n)`<br>from any iterable: `deque(it)`<br>capped at k items: `deque(it, maxlen=k)` | `O(n)`<br>from a list: `np.array(lst)`<br>0 to n-1: `np.arange(n)` |
-| **Fill with n copies** | `O(n)`<br>`[0] * n`<br>==pink:`[[0] * m] * n` shares ONE inner list== | `O(n)`<br>`(0,) * n` | `O(n)`<br>`"-" * n` | `O(n)`<br>`dict.fromkeys(keys, 0)`<br>==pink:a mutable default is shared by every key== | ==off:no duplicates== | `O(n)`<br>`deque([0] * n)` | `O(n)`<br>`np.full(n, 7)`<br>2-D: `np.zeros((r, c))` |
+| **Empty declaration** | `O(1)`<br>`[]`<br>or `list()` | `O(1)`<br>`()`<br>or `tuple()` | `O(1)`<br>`""`<br>or `str()` | `O(1)`<br>`{}`<br>or `dict()` | `O(1)`<br>`set()`<br>==pink:not `{}`: that is an empty dict! ?? Curly braces with nothing inside make a dict, because dicts came first. `type({})` is `dict`. The only way to write an empty set is `set()`.== | `O(1)`<br>`deque()` | `O(n)`<br>`np.zeros(n)`<br>or `np.array([])`<br>==pink:`np.empty(n)` is garbage, not zeros ?? `np.empty` skips initialising the memory, so it contains whatever bytes were there before. Use it only when you'll overwrite every value; otherwise use `np.zeros`.== |
+| **Create with items** | `O(n)`<br>literal: `[1, 2]`<br>from any iterable: `list(it)` | `O(n)`<br>literal: `(1, 2)`<br>from any iterable: `tuple(it)`<br>==pink:one item needs a comma: `(x,)` ?? `(5)` is just the number 5 in brackets. The comma is what makes a tuple: `(5,)` or even `5,`.== | `O(n)`<br>literal: `"ab"`<br>from pieces: `"".join(parts)` | `O(n)`<br>literal: `{"a": 1}`<br>from two lists: `dict(zip(keys, vals))` | `O(n)`<br>literal: `{1, 2}`<br>from any iterable: `set(it)` (drops duplicates) | `O(n)`<br>from any iterable: `deque(it)`<br>capped at k items: `deque(it, maxlen=k)` | `O(n)`<br>from a list: `np.array(lst)`<br>0 to n-1: `np.arange(n)` |
+| **Fill with n copies** | `O(n)`<br>`[0] * n`<br>==pink:`[[0] * m] * n` shares ONE inner list ?? `* n` copies the reference, not the list, so every row is the same object: change `grid[0][0]` and every row changes. Use `[[0] * m for _ in range(n)]`.== | `O(n)`<br>`(0,) * n` | `O(n)`<br>`"-" * n` | `O(n)`<br>`dict.fromkeys(keys, 0)`<br>==pink:a mutable default is shared by every key ?? `dict.fromkeys("ab", [])` puts the SAME list under both keys, so appending to one shows up in all. Use `{k: [] for k in keys}` or a `defaultdict(list)`.== | ==off:no duplicates ?? A set can't hold n copies of the same value, so there's nothing to fill.== | `O(n)`<br>`deque([0] * n)` | `O(n)`<br>`np.full(n, 7)`<br>2-D: `np.zeros((r, c))` |
 | ➕ **Add** | | | | | | | |
-| **Add at the end** | `O(1)*`<br>`lst.append(x)` | ==off:immutable==<br>`O(n)` new tuple: `t + (x,)` | ==off:immutable==<br>`O(n)` new string: `s + c` | `O(1)*`<br>`d[k] = v`<br>(new keys go last in order) | `O(1)*`<br>`st.add(x)` | `O(1)`<br>`dq.append(x)` | `O(n)`<br>`np.append(a, x)`<br>==pink:copies the whole array== |
-| **Add many** | `O(k)`<br>`lst.extend(it)`<br>or `lst += it` | `O(n+k)`<br>new tuple: `t + other` | `O(n+k)`<br>==green:`"".join(parts)`== | `O(k)`<br>`d.update(other)`<br>or `d \|= other` | `O(k)`<br>`st.update(it)`<br>or `st \|= other` | `O(k)`<br>`dq.extend(it)` | `O(n+k)`<br>`np.concatenate([a, b])` |
-| **Add at the front** | `O(n)`<br>`lst.insert(0, x)`<br>==pink:shifts every item== | `O(n)`<br>new tuple: `(x,) + t` | `O(n)`<br>new string: `c + s` | ==off:no positions== | ==off:no positions== | `O(1)`<br>==green:`dq.appendleft(x)`== | `O(n)`<br>`np.insert(a, 0, x)` |
-| **Add at index i** | `O(n)`<br>`lst.insert(i, x)` | `O(n)`<br>new tuple: `t[:i] + (x,) + t[i:]` | `O(n)`<br>new string: `s[:i] + c + s[i:]` | ==off:no positions== | ==off:no positions== | `O(n)`<br>`dq.insert(i, x)` | `O(n)`<br>`np.insert(a, i, x)` |
+| **Add at the end** | `O(1)*`<br>`lst.append(x)` | ==off:immutable ?? This type can't change after it's created, so there's no in-place way to do this. Build a new object instead; the next line shows how, at `O(n)`.==<br>`O(n)` new tuple: `t + (x,)` | ==off:immutable ?? This type can't change after it's created, so there's no in-place way to do this. Build a new object instead; the next line shows how, at `O(n)`.==<br>`O(n)` new string: `s + c` | `O(1)*`<br>`d[k] = v`<br>(new keys go last in order) | `O(1)*`<br>`st.add(x)` | `O(1)`<br>`dq.append(x)` | `O(n)`<br>`np.append(a, x)`<br>==pink:copies the whole array ?? A NumPy array has a fixed size. `np.append` allocates a new array of n+1 items and copies everything over, every single call. In a loop that's `O(n²)`.== |
+| **Add many** | `O(k)`<br>`lst.extend(it)`<br>or `lst += it` | `O(n+k)`<br>new tuple: `t + other` | `O(n+k)`<br>==green:`"".join(parts)` ?? Sizes the result once and copies every piece exactly once: `O(total length)`. The way to build a string from many pieces.== | `O(k)`<br>`d.update(other)`<br>or `d \|= other` | `O(k)`<br>`st.update(it)`<br>or `st \|= other` | `O(k)`<br>`dq.extend(it)` | `O(n+k)`<br>`np.concatenate([a, b])` |
+| **Add at the front** | `O(n)`<br>`lst.insert(0, x)`<br>==pink:shifts every item ?? A list is one contiguous array, so inserting at the front moves every existing pointer one slot to the right: `O(n)`. Use a `deque` if you need a fast front.== | `O(n)`<br>new tuple: `(x,) + t` | `O(n)`<br>new string: `c + s` | ==off:no positions ?? This type is organised by hash, not by position, so "at the front" or "at index i" has no meaning. Just add the item.== | ==off:no positions ?? This type is organised by hash, not by position, so "at the front" or "at index i" has no meaning. Just add the item.== | `O(1)`<br>==green:`dq.appendleft(x)` ?? A deque keeps free space at both ends of its blocks, so adding at the front is a true `O(1)`, with nothing to shift.== | `O(n)`<br>`np.insert(a, 0, x)` |
+| **Add at index i** | `O(n)`<br>`lst.insert(i, x)` | `O(n)`<br>new tuple: `t[:i] + (x,) + t[i:]` | `O(n)`<br>new string: `s[:i] + c + s[i:]` | ==off:no positions ?? This type is organised by hash, not by position, so "at the front" or "at index i" has no meaning. Just add the item.== | ==off:no positions ?? This type is organised by hash, not by position, so "at the front" or "at index i" has no meaning. Just add the item.== | `O(n)`<br>`dq.insert(i, x)` | `O(n)`<br>`np.insert(a, i, x)` |
 | ➖ **Remove** | | | | | | | |
-| **Remove from the end** | `O(1)`<br>`lst.pop()` | `O(n)`<br>new tuple: `t[:-1]` | `O(n)`<br>new string: `s[:-1]` | `O(1)`<br>last inserted: `d.popitem()` | `O(1)`<br>`st.pop()`<br>==pink:removes an ARBITRARY item== | `O(1)`<br>`dq.pop()` | `O(1)`<br>`a[:-1]`<br>==blue:a view, not a copy== |
-| **Remove from the front** | `O(n)`<br>==pink:`lst.pop(0)` shifts every item== | `O(n)`<br>new tuple: `t[1:]` | `O(n)`<br>new string: `s[1:]` | ==off:no front==<br>`O(1)` with `OrderedDict`: `od.popitem(last=False)` | ==off:no order== | `O(1)`<br>==green:`dq.popleft()`== | `O(1)`<br>`a[1:]` (a view) |
-| **Remove at index i / key k** | `O(n)`<br>`lst.pop(i)`<br>or `del lst[i]` | `O(n)`<br>new tuple: `t[:i] + t[i+1:]` | `O(n)`<br>new string: `s[:i] + s[i+1:]` | `O(1)`<br>by key: `d.pop(k)`<br>or `del d[k]`<br>==orange:`KeyError` if missing== | ==off:no index== | `O(n)`<br>`del dq[i]` | `O(n)`<br>new array: `np.delete(a, i)` |
-| **Remove by value** | `O(n)`<br>`lst.remove(x)`<br>==pink:first match only==<br>==orange:`ValueError` if missing== | ==off:immutable== | `O(n)`<br>first match: `s.replace(x, "", 1)` | `O(n)`<br>rebuild: `{k: v for k, v in d.items() if v != x}` | `O(1)`<br>no error: ==green:`st.discard(x)`==<br>errors if missing: `st.remove(x)` ==orange:`KeyError`== | `O(n)`<br>`dq.remove(x)` | `O(n)`<br>new array: `a[a != x]` |
-| **Clear** | `O(n)`<br>`lst.clear()` | ==off:immutable== | ==off:immutable== | `O(n)`<br>`d.clear()` | `O(n)`<br>`st.clear()` | `O(n)`<br>`dq.clear()` | `O(n)`<br>zero it: `a[:] = 0` (size is fixed) |
+| **Remove from the end** | `O(1)`<br>`lst.pop()` | `O(n)`<br>new tuple: `t[:-1]` | `O(n)`<br>new string: `s[:-1]` | `O(1)`<br>last inserted: `d.popitem()` | `O(1)`<br>`st.pop()`<br>==pink:removes an ARBITRARY item ?? `set.pop()` takes whichever item sits in the first occupied slot. Don't count on it being the smallest, the newest or the last added.== | `O(1)`<br>`dq.pop()` | `O(1)`<br>`a[:-1]`<br>==blue:a view, not a copy ?? `a[:-1]` shares memory with `a`, so it's `O(1)`. Changing the view changes `a`. Call `.copy()` if you need an independent array.== |
+| **Remove from the front** | `O(n)`<br>==pink:`lst.pop(0)` shifts every item ?? Removing the first item moves every other pointer one slot left: `O(n)`. Inside a loop that becomes `O(n²)`, the classic slow BFS. Use `deque.popleft()`.== | `O(n)`<br>new tuple: `t[1:]` | `O(n)`<br>new string: `s[1:]` | ==off:no front ?? A plain dict has no "remove first" method. `OrderedDict.popitem(last=False)` does it in `O(1)`. Avoid `del d[next(iter(d))]` in a loop: it slows down as deleted slots pile up at the front.==<br>`O(1)` with `OrderedDict`: `od.popitem(last=False)` | ==off:no order ?? Sets have no order, so there's no front, back or reversed version.== | `O(1)`<br>==green:`dq.popleft()` ?? `O(1)` removal from the front. With `append`, this makes the standard queue for BFS.== | `O(1)`<br>`a[1:]` (a view) |
+| **Remove at index i / key k** | `O(n)`<br>`lst.pop(i)`<br>or `del lst[i]` | `O(n)`<br>new tuple: `t[:i] + t[i+1:]` | `O(n)`<br>new string: `s[:i] + s[i+1:]` | `O(1)`<br>by key: `d.pop(k)`<br>or `del d[k]`<br>==orange:`KeyError` if missing ?? Deleting or reading a key that isn't there raises `KeyError`. Use `d.pop(k, None)` or `d.get(k)`, or check `k in d` first.== | ==off:no index ?? Sets have no positions, so there's nothing to remove "at index i". Remove by value with `discard`.== | `O(n)`<br>`del dq[i]` | `O(n)`<br>new array: `np.delete(a, i)` |
+| **Remove by value** | `O(n)`<br>`lst.remove(x)`<br>==pink:first match only ?? `[1, 2, 1].remove(1)` gives `[2, 1]`. To remove every match, rebuild: `[x for x in lst if x != 1]`.==<br>==orange:`ValueError` if missing ?? Raised when the value isn't in the sequence. Check `x in lst` first, or wrap it in `try/except ValueError`.== | ==off:immutable ?? This type can't change after it's created, so there's no in-place way to do this. Build a new object instead; the next line shows how, at `O(n)`.== | `O(n)`<br>first match: `s.replace(x, "", 1)` | `O(n)`<br>rebuild: `{k: v for k, v in d.items() if v != x}` | `O(1)`<br>no error: ==green:`st.discard(x)` ?? Removes x if it's there and silently does nothing if it isn't, so you never need an `in` check first.==<br>errors if missing: `st.remove(x)` ==orange:`KeyError` ?? `st.remove(x)` and `d[k]` raise `KeyError` when the item or key isn't there.== | `O(n)`<br>`dq.remove(x)` | `O(n)`<br>new array: `a[a != x]` |
+| **Clear** | `O(n)`<br>`lst.clear()` | ==off:immutable ?? This type can't change after it's created, so there's no in-place way to do this. Build a new object instead; the next line shows how, at `O(n)`.== | ==off:immutable ?? This type can't change after it's created, so there's no in-place way to do this. Build a new object instead; the next line shows how, at `O(n)`.== | `O(n)`<br>`d.clear()` | `O(n)`<br>`st.clear()` | `O(n)`<br>`dq.clear()` | `O(n)`<br>zero it: `a[:] = 0` (size is fixed) |
 | 🔍 **Read and search** | | | | | | | |
-| **Size** | `O(1)`<br>`len(lst)` | `O(1)`<br>`len(t)` | `O(1)`<br>`len(s)` | `O(1)`<br>`len(d)` | `O(1)`<br>`len(st)` | `O(1)`<br>`len(dq)` | `O(1)`<br>total items: `a.size`<br>dimensions: `a.shape`<br>==blue:`len(a)` counts only rows== |
-| **Read item at index / key** | `O(1)`<br>`lst[i]`<br>last item: `lst[-1]` | `O(1)`<br>`t[i]` | `O(1)`<br>`s[i]` | `O(1)`<br>`d[k]` ==orange:`KeyError` if missing==<br>safe: ==green:`d.get(k, default)`== | ==off:not subscriptable== | `O(1)` at the ends: `dq[0]`, `dq[-1]`<br>`O(n)` in the middle: `dq[i]` | `O(1)`<br>`a[i]`<br>2-D: `a[r, c]` |
-| **Membership** | `O(n)`<br>`x in lst` | `O(n)`<br>`x in t` | `O(n)`<br>substring: `sub in s` | `O(1)`<br>==green:`k in d`== (keys only)<br>==pink:`v in d.values()` is `O(n)`== | `O(1)`<br>==green:`x in st`== | `O(n)`<br>`x in dq` | `O(n)`<br>`x in a`<br>or `(a == x).any()` |
-| **Find position of x** | `O(n)`<br>`lst.index(x)`<br>==orange:`ValueError` if missing== | `O(n)`<br>`t.index(x)` | `O(n)`<br>==green:`s.find(x)` gives -1 if missing==<br>`s.index(x)` raises instead | ==off:the key IS the position== | ==off:no positions== | `O(n)`<br>`dq.index(x)` | `O(n)`<br>all positions: `np.where(a == x)[0]` |
-| **Count occurrences** | `O(n)`<br>`lst.count(x)` | `O(n)`<br>`t.count(x)` | `O(n)`<br>`s.count(sub)`<br>==pink:non-overlapping== | ==off:keys are unique==<br>`O(n)` to count anything: `Counter(it)` | ==off:items are unique== | `O(n)`<br>`dq.count(x)` | `O(n)`<br>`np.count_nonzero(a == x)` |
-| **Slice `[i:j]`** | `O(k)`<br>a copy: `lst[i:j]` | `O(k)`<br>`t[i:j]` | `O(k)`<br>`s[i:j]` | ==off:no slicing== | ==off:no slicing== | ==off:`dq[i:j]` is a `TypeError`==<br>`O(j)`: `islice(dq, i, j)` | `O(1)`<br>==blue:`a[i:j]` is a VIEW==<br>==pink:writing to it changes `a`== |
+| **Size** | `O(1)`<br>`len(lst)` | `O(1)`<br>`len(t)` | `O(1)`<br>`len(s)` | `O(1)`<br>`len(d)` | `O(1)`<br>`len(st)` | `O(1)`<br>`len(dq)` | `O(1)`<br>total items: `a.size`<br>dimensions: `a.shape`<br>==blue:`len(a)` counts only rows ?? For a 3×4 array, `len(a)` is 3. Use `a.size` (12) for the total number of items, or `a.shape` for `(3, 4)`.== |
+| **Read item at index / key** | `O(1)`<br>`lst[i]`<br>last item: `lst[-1]` | `O(1)`<br>`t[i]` | `O(1)`<br>`s[i]` | `O(1)`<br>`d[k]` ==orange:`KeyError` if missing ?? Deleting or reading a key that isn't there raises `KeyError`. Use `d.pop(k, None)` or `d.get(k)`, or check `k in d` first.==<br>safe: ==green:`d.get(k, default)` ?? Returns the value, or the default (`None` if you don't give one) when the key is missing. No exception and no extra lookup.== | ==off:not subscriptable ?? `st[0]` raises `TypeError: 'set' object is not subscriptable`. Sets only answer "is x in me?".== | `O(1)` at the ends: `dq[0]`, `dq[-1]`<br>`O(n)` in the middle: `dq[i]` | `O(1)`<br>`a[i]`<br>2-D: `a[r, c]` |
+| **Membership** | `O(n)`<br>`x in lst` | `O(n)`<br>`x in t` | `O(n)`<br>substring: `sub in s` | `O(1)`<br>==green:`k in d` ?? A hash lookup: `O(1)` on average however big the dict is. It checks keys only.== (keys only)<br>==pink:`v in d.values()` is `O(n)` ?? Values aren't hashed, so finding one means scanning them all. If you need fast lookup by value, keep a second dict going the other way.== | `O(1)`<br>==green:`x in st` ?? `O(1)` average membership test. Replacing `x in some_list` with this inside a loop often turns `O(n²)` into `O(n)`.== | `O(n)`<br>`x in dq` | `O(n)`<br>`x in a`<br>or `(a == x).any()` |
+| **Find position of x** | `O(n)`<br>`lst.index(x)`<br>==orange:`ValueError` if missing ?? Raised when the value isn't in the sequence. Check `x in lst` first, or wrap it in `try/except ValueError`.== | `O(n)`<br>`t.index(x)` | `O(n)`<br>==green:`s.find(x)` gives -1 if missing ?? No exception to catch. But careful: -1 is truthy, so test `s.find(x) != -1`, or just use `x in s`.==<br>`s.index(x)` raises instead | ==off:the key IS the position ?? You don't search a dict for where something is: you look it up by its key.== | ==off:no positions ?? This type is organised by hash, not by position, so "at the front" or "at index i" has no meaning. Just add the item.== | `O(n)`<br>`dq.index(x)` | `O(n)`<br>all positions: `np.where(a == x)[0]` |
+| **Count occurrences** | `O(n)`<br>`lst.count(x)` | `O(n)`<br>`t.count(x)` | `O(n)`<br>`s.count(sub)`<br>==pink:non-overlapping ?? `"aaa".count("aa")` is 1, not 2: after a match, counting continues after it. Overlapping counts need a loop or a regex lookahead.== | ==off:keys are unique ?? Each key appears once, so there's nothing to count. To count things, use `Counter`.==<br>`O(n)` to count anything: `Counter(it)` | ==off:items are unique ?? A set never holds duplicates, so every item's count is 1.== | `O(n)`<br>`dq.count(x)` | `O(n)`<br>`np.count_nonzero(a == x)` |
+| **Slice `[i:j]`** | `O(k)`<br>a copy: `lst[i:j]` | `O(k)`<br>`t[i:j]` | `O(k)`<br>`s[i:j]` | ==off:no slicing ?? There are no positions, so there's nothing to slice.== | ==off:no slicing ?? There are no positions, so there's nothing to slice.== | ==off:`dq[i:j]` is a `TypeError` ?? Deques support indexing but not slicing. `itertools.islice(dq, i, j)` walks to i and yields j−i items.==<br>`O(j)`: `islice(dq, i, j)` | `O(1)`<br>==blue:`a[i:j]` is a VIEW ?? Unlike a list slice, a NumPy slice copies nothing. It's a new header over the same memory: `O(1)` time and space.==<br>==pink:writing to it changes `a` ?? `b = a[1:3]; b[0] = 99` also sets `a[1]` to 99. Use `a[1:3].copy()` when you want independent data.== |
 | ✏️ **Update and reorder** | | | | | | | |
-| **Overwrite an item** | `O(1)`<br>`lst[i] = x` | ==off:immutable==<br>==orange:`TypeError`== | ==off:immutable==<br>==orange:`TypeError`== | `O(1)`<br>`d[k] = v` | ==off:remove, then add== | `O(1)` at the ends, `O(n)` in the middle<br>`dq[i] = x` | `O(1)`<br>`a[i] = x`<br>==pink:cast to the dtype: 3.9 becomes 3 in an int array== |
-| **Sort** | `O(n log n)`<br>in place: `lst.sort()` ==pink:returns `None`==<br>new list: `sorted(lst)` | `O(n log n)`<br>gives a list: `sorted(t)` | `O(n log n)`<br>`"".join(sorted(s))` | `O(n log n)`<br>keys: `sorted(d)`<br>keys by value: `sorted(d, key=d.get)` | `O(n log n)`<br>gives a list: `sorted(st)` | `O(n log n)`<br>gives a list: `sorted(dq)`<br>==off:no `.sort()`== | `O(n log n)`<br>new array: `np.sort(a)`<br>in place: `a.sort()` |
-| **Reverse** | `O(n)`<br>in place: `lst.reverse()`<br>new list: `lst[::-1]` | `O(n)`<br>`t[::-1]` | `O(n)`<br>`s[::-1]` | `O(1)` to start<br>`reversed(d)` (3.8+) | ==off:no order== | `O(n)`<br>`dq.reverse()`<br>`O(k)` rotate: `dq.rotate(k)` | `O(1)`<br>`a[::-1]` (a view) |
+| **Overwrite an item** | `O(1)`<br>`lst[i] = x` | ==off:immutable ?? This type can't change after it's created, so there's no in-place way to do this. Build a new object instead; the next line shows how, at `O(n)`.==<br>==orange:`TypeError` ?? Strings and tuples are immutable: `s[0] = "x"` raises `TypeError: 'str' object does not support item assignment`.== | ==off:immutable ?? This type can't change after it's created, so there's no in-place way to do this. Build a new object instead; the next line shows how, at `O(n)`.==<br>==orange:`TypeError` ?? Strings and tuples are immutable: `s[0] = "x"` raises `TypeError: 'str' object does not support item assignment`.== | `O(1)`<br>`d[k] = v` | ==off:remove, then add ?? A set item is used for its hash, so it can't be edited in place. `st.remove(old); st.add(new)`.== | `O(1)` at the ends, `O(n)` in the middle<br>`dq[i] = x` | `O(1)`<br>`a[i] = x`<br>==pink:cast to the dtype: 3.9 becomes 3 in an int array ?? The array keeps its dtype. Assigning `3.9` into an int array silently truncates to `3`. Create the array as float if you need decimals.== |
+| **Sort** | `O(n log n)`<br>in place: `lst.sort()` ==pink:returns `None` ?? `lst.sort()` sorts in place and returns `None`, so `x = lst.sort()` sets x to `None`. Use `sorted(lst)` to get a new list back.==<br>new list: `sorted(lst)` | `O(n log n)`<br>gives a list: `sorted(t)` | `O(n log n)`<br>`"".join(sorted(s))` | `O(n log n)`<br>keys: `sorted(d)`<br>keys by value: `sorted(d, key=d.get)` | `O(n log n)`<br>gives a list: `sorted(st)` | `O(n log n)`<br>gives a list: `sorted(dq)`<br>==off:no `.sort()` ?? Deques have no sort method. `sorted(dq)` gives a sorted list; wrap it in `deque(...)` if you need a deque again.== | `O(n log n)`<br>new array: `np.sort(a)`<br>in place: `a.sort()` |
+| **Reverse** | `O(n)`<br>in place: `lst.reverse()`<br>new list: `lst[::-1]` | `O(n)`<br>`t[::-1]` | `O(n)`<br>`s[::-1]` | `O(1)` to start<br>`reversed(d)` (3.8+) | ==off:no order ?? Sets have no order, so there's no front, back or reversed version.== | `O(n)`<br>`dq.reverse()`<br>`O(k)` rotate: `dq.rotate(k)` | `O(1)`<br>`a[::-1]` (a view) |
 | 📦 **Whole collection** | | | | | | | |
-| **Iterate** | `O(n)`<br>`for x in lst` | `O(n)`<br>`for x in t` | `O(n)`<br>`for ch in s` | `O(n)`<br>`for k, v in d.items()`<br>==orange:adding/removing keys while looping: `RuntimeError`== | `O(n)`<br>`for x in st` (any order) | `O(n)`<br>`for x in dq` | `O(n)`<br>`for x in a`<br>==pink:Python loops are slow: vectorise== |
-| **min / max / sum** | `O(n)`<br>`min(lst)`, `max(lst)`, `sum(lst)` | `O(n)`<br>`min(t)` | `O(n)`<br>`max(s)` (by code point) | `O(n)`<br>key with the biggest value: `max(d, key=d.get)` | `O(n)`<br>`min(st)` | `O(n)`<br>`min(dq)` | `O(n)`<br>`a.min()`, `a.sum()`<br>==green:runs in C, far faster than a Python loop== |
-| **Copy** | `O(n)`<br>`lst.copy()`<br>or `lst[:]`<br>==pink:shallow: inner lists are shared== | ==off:not needed (immutable)== | ==off:not needed (immutable)== | `O(n)`<br>`d.copy()`<br>or `dict(d)` (shallow) | `O(n)`<br>`st.copy()` | `O(n)`<br>`dq.copy()` | `O(n)`<br>`a.copy()`<br>==pink:`a[:]` is a view, NOT a copy== |
-| **Combine two** | `O(n+m)`<br>`a + b` | `O(n+m)`<br>`a + b` | `O(n+m)`<br>`a + b`<br>==pink:`+=` in a loop is `O(n²)`== | `O(n+m)`<br>`a \| b` (3.9+)<br>or `{**a, **b}`<br>(right side wins) | union `O(n+m)`: `a \| b`<br>intersection `O(min(n,m))`: `a & b`<br>difference `O(n)`: `a - b` | `O(m)`<br>`dq.extend(other)` | `O(n+m)`<br>`np.concatenate([a, b])`<br>==pink:`a + b` ADDS element-wise== |
-| **Equality** | `O(n)`<br>`a == b`, order matters | `O(n)`<br>`a == b` | `O(n)`<br>`a == b` | `O(n)`<br>`a == b`, order ignored | `O(n)`<br>`a == b`, order ignored | `O(n)`<br>`a == b` | `O(n)`<br>same values: `np.array_equal(a, b)`<br>==pink:`a == b` gives an array of bools== |
+| **Iterate** | `O(n)`<br>`for x in lst` | `O(n)`<br>`for x in t` | `O(n)`<br>`for ch in s` | `O(n)`<br>`for k, v in d.items()`<br>==orange:adding/removing keys while looping: `RuntimeError` ?? `RuntimeError: dictionary changed size during iteration`. Loop over a snapshot instead: `for k in list(d):`.== | `O(n)`<br>`for x in st` (any order) | `O(n)`<br>`for x in dq` | `O(n)`<br>`for x in a`<br>==pink:Python loops are slow: vectorise ?? A Python `for` loop over an array handles one boxed value at a time. `a * 2` or `a.sum()` does the same work in C, often 10 to 100 times faster.== |
+| **min / max / sum** | `O(n)`<br>`min(lst)`, `max(lst)`, `sum(lst)` | `O(n)`<br>`min(t)` | `O(n)`<br>`max(s)` (by code point) | `O(n)`<br>key with the biggest value: `max(d, key=d.get)` | `O(n)`<br>`min(st)` | `O(n)`<br>`min(dq)` | `O(n)`<br>`a.min()`, `a.sum()`<br>==green:runs in C, far faster than a Python loop ?? NumPy loops over raw values in compiled code, so `a.sum()` beats `sum(a)` and an explicit loop by a wide margin.== |
+| **Copy** | `O(n)`<br>`lst.copy()`<br>or `lst[:]`<br>==pink:shallow: inner lists are shared ?? `copy()` copies the outer list only. For `grid2 = grid.copy()`, `grid2[0]` is still the same row object. Use `copy.deepcopy(grid)` or `[row[:] for row in grid]`.== | ==off:not needed (immutable) ?? An immutable object can't change, so sharing it is always safe. `t[:]` even returns the same object.== | ==off:not needed (immutable) ?? An immutable object can't change, so sharing it is always safe. `t[:]` even returns the same object.== | `O(n)`<br>`d.copy()`<br>or `dict(d)` (shallow) | `O(n)`<br>`st.copy()` | `O(n)`<br>`dq.copy()` | `O(n)`<br>`a.copy()`<br>==pink:`a[:]` is a view, NOT a copy ?? For lists, `lst[:]` is the standard copy. For NumPy arrays it's a view, so changes show up in both. Use `a.copy()`.== |
+| **Combine two** | `O(n+m)`<br>`a + b` | `O(n+m)`<br>`a + b` | `O(n+m)`<br>`a + b`<br>==pink:`+=` in a loop is `O(n²)` ?? Strings are immutable, so each `+=` builds a new string and copies everything so far. Collect the pieces in a list and `"".join` them once.== | `O(n+m)`<br>`a \| b` (3.9+)<br>or `{**a, **b}`<br>(right side wins) | union `O(n+m)`: `a \| b`<br>intersection `O(min(n,m))`: `a & b`<br>difference `O(n)`: `a - b` | `O(m)`<br>`dq.extend(other)` | `O(n+m)`<br>`np.concatenate([a, b])`<br>==pink:`a + b` ADDS element-wise ?? `np.array([1, 2]) + np.array([3, 4])` is `[4, 6]`, not `[1, 2, 3, 4]`. Use `np.concatenate` to join.== |
+| **Equality** | `O(n)`<br>`a == b`, order matters | `O(n)`<br>`a == b` | `O(n)`<br>`a == b` | `O(n)`<br>`a == b`, order ignored | `O(n)`<br>`a == b`, order ignored | `O(n)`<br>`a == b` | `O(n)`<br>same values: `np.array_equal(a, b)`<br>==pink:`a == b` gives an array of bools ?? `np.array([1, 2]) == np.array([1, 3])` is `[True, False]`. Putting that in an `if` raises `ValueError`. Use `np.array_equal(a, b)`.== |
 
 ### ✏️ `list` (mutable), operation by operation
 
@@ -1287,34 +1287,34 @@ The first row shows what each object actually looks like in memory in CPython, t
 | 🆕 **Create** | | | | |
 | Empty | `lst = []`<br>`list()` | `O(1)` | `O(1)` | `[]` is the idiomatic one |
 | Build from iterable | `list(range(5))`<br>`[x * 2 for x in it]` | `O(n)` | `O(n)` | comprehension = section 17 |
-| Repeat | `[0] * n` | `O(n)` | `O(n)` | ==pink:`[[0] * m] * n` repeats one inner list n times: use `[[0] * m for _ in range(n)]`== |
+| Repeat | `[0] * n` | `O(n)` | `O(n)` | ==pink:`[[0] * m] * n` repeats one inner list n times: use `[[0] * m for _ in range(n)]` ?? All n rows are the same list object, so `grid[0][0] = 1` changes every row. The comprehension builds a fresh row each time.== |
 | ➕ **Add** | | | | |
 | Append | `lst.append(x)` | `O(1)*` | `O(1)*` | spare capacity is reserved, so only an occasional `O(n)` resize |
-| Extend | `lst.extend(it)`<br>`lst += it` | `O(k)` | `O(k)` | ==pink:`lst.append([1, 2])` adds ONE item (a list), `extend` adds two== |
+| Extend | `lst.extend(it)`<br>`lst += it` | `O(k)` | `O(k)` | ==pink:`lst.append([1, 2])` adds ONE item (a list), `extend` adds two ?? `append` always adds exactly one item, even if it's a list. `[0].append([1, 2])` gives `[0, [1, 2]]`; `extend` gives `[0, 1, 2]`.== |
 | Insert at index | `lst.insert(i, x)` | `O(n)` | `O(1)` | shifts everything after `i`; an index past the end just appends |
 | Concatenate | `a + b` | `O(n+m)` | `O(n+m)` | a new list; `a += b` extends `a` in place |
 | ➖ **Remove** | | | | |
-| Pop last | `lst.pop()` | `O(1)` | `O(1)` | ==green:`append` + `pop()` make a perfect stack== ==orange:`IndexError` on empty== |
-| Pop / delete at index | `lst.pop(i)`<br>`del lst[i]` | `O(n)` | `O(1)` | ==pink:`pop(0)` is the worst case: use a `deque` for queues== |
-| Remove by value | `lst.remove(x)` | `O(n)` | `O(1)` | first match only ==orange:`ValueError` if missing== |
+| Pop last | `lst.pop()` | `O(1)` | `O(1)` | ==green:`append` + `pop()` make a perfect stack ?? Both work at the end of the list, so both are `O(1)`. Peek with `stack[-1]`, and test for empty with `if stack:`.== ==orange:`IndexError` on empty ?? Popping from an empty list, deque or heap raises `IndexError`. Check `if stack:` (or `if q:`) first.== |
+| Pop / delete at index | `lst.pop(i)`<br>`del lst[i]` | `O(n)` | `O(1)` | ==pink:`pop(0)` is the worst case: use a `deque` for queues ?? Removing at the front shifts all n remaining items. `deque.popleft()` does the same job in `O(1)`.== |
+| Remove by value | `lst.remove(x)` | `O(n)` | `O(1)` | first match only ==orange:`ValueError` if missing ?? Raised when the value isn't in the sequence. Check `x in lst` first, or wrap it in `try/except ValueError`.== |
 | Delete a slice | `del lst[i:j]` | `O(n)` | `O(1)` | |
 | Clear | `lst.clear()` | `O(n)` | `O(1)` | |
 | 🔍 **Read and search** | | | | |
 | Length | `len(lst)` | `O(1)` | `O(1)` | stored on the object, never recounted |
-| Read / write by index | `lst[i]`<br>`lst[i] = x`<br>`lst[-1]` | `O(1)` | `O(1)` | ==orange:`IndexError` if out of range== |
-| Membership | `x in lst` | `O(n)` | `O(1)` | ==purple:inside a loop this is `O(n²)`: convert to a `set` first== |
-| Find index | `lst.index(x)` | `O(n)` | `O(1)` | ==orange:`ValueError` if missing== (no `find` on lists) |
+| Read / write by index | `lst[i]`<br>`lst[i] = x`<br>`lst[-1]` | `O(1)` | `O(1)` | ==orange:`IndexError` if out of range ?? Reading or writing past the end raises `IndexError`. Negative indexes count from the end: `lst[-1]` is the last item.== |
+| Membership | `x in lst` | `O(n)` | `O(1)` | ==purple:inside a loop this is `O(n²)`: convert to a `set` first ?? `for x in a: if x in b_list:` scans b every time. Build `b_set = set(b)` once (`O(n)`), then each check is `O(1)`.== |
+| Find index | `lst.index(x)` | `O(n)` | `O(1)` | ==orange:`ValueError` if missing ?? Raised when the value isn't in the sequence. Check `x in lst` first, or wrap it in `try/except ValueError`.== (no `find` on lists) |
 | Count | `lst.count(x)` | `O(n)` | `O(1)` | |
-| Slice | `lst[i:j]`<br>`lst[::2]` | `O(k)` | `O(k)` | a copy; ==yellow:slices never raise `IndexError`== |
+| Slice | `lst[i:j]`<br>`lst[::2]` | `O(k)` | `O(k)` | a copy; ==yellow:slices never raise `IndexError` ?? Out-of-range slice bounds are clipped: `[1, 2][5:9]` is `[]`. Handy at the edges of an array.== |
 | ✏️ **Update and reorder** | | | | |
 | Replace a slice | `lst[i:j] = other` | `O(n+k)` | `O(k)` | can grow or shrink the list |
-| Sort in place | `lst.sort(key=len, reverse=True)` | `O(n log n)` | `O(n)` | ==pink:returns `None`, so `lst = lst.sort()` loses the list==<br>stable (Timsort), needs up to n/2 temporary slots |
+| Sort in place | `lst.sort(key=len, reverse=True)` | `O(n log n)` | `O(n)` | ==pink:returns `None`, so `lst = lst.sort()` loses the list ?? In-place methods return `None` to remind you they changed the object. Write `lst.sort()` on its own line, or `lst = sorted(lst)`.==<br>stable (Timsort), needs up to n/2 temporary slots |
 | Sorted copy | `sorted(lst)` | `O(n log n)` | `O(n)` | works on any iterable, always returns a list |
 | Reverse | `lst.reverse()`<br>`lst[::-1]` | `O(n)` | `O(1)`<br>`O(n)` | in place vs. new list; `reversed(lst)` is a lazy iterator |
 | 📦 **Whole collection** | | | | |
 | Iterate | `for x in lst`<br>`for i, x in enumerate(lst)` | `O(n)` | `O(1)` | |
-| min / max / sum | `min(lst)`<br>`max(lst, key=f)`<br>`sum(lst)` | `O(n)` | `O(1)` | ==orange:`min([])` raises `ValueError`==<br>==green:`min(lst, default=0)`== |
-| Copy | `lst.copy()`<br>`lst[:]`<br>`list(lst)` | `O(n)` | `O(n)` | ==pink:`b = lst` copies nothing (section 30)==<br>`copy.deepcopy` for nested |
+| min / max / sum | `min(lst)`<br>`max(lst, key=f)`<br>`sum(lst)` | `O(n)` | `O(1)` | ==orange:`min([])` raises `ValueError` ?? `min` and `max` have nothing to return for an empty sequence, so they raise `ValueError: min() arg is an empty sequence`.==<br>==green:`min(lst, default=0)` ?? `default=` is returned when the iterable is empty, so no `if lst:` guard is needed.== |
+| Copy | `lst.copy()`<br>`lst[:]`<br>`list(lst)` | `O(n)` | `O(n)` | ==pink:`b = lst` copies nothing (section 30) ?? Assignment just gives the same list a second name. `b.append(1)` changes `lst` too. Use `lst.copy()`.==<br>`copy.deepcopy` for nested |
 | Equality | `a == b` | `O(n)` | `O(1)` | item by item, in order |
 
 ### 🔒 `tuple` (immutable), operation by operation
@@ -1323,24 +1323,24 @@ The first row shows what each object actually looks like in memory in CPython, t
 |---|---|---|---|---|
 | 🆕 **Create** | | | | |
 | Empty | `t = ()`<br>`tuple()` | `O(1)` | `O(1)` | |
-| One item | `t = (x,)`<br>`t = x,` | `O(1)` | `O(1)` | ==pink:`(x)` is just `x` in brackets: the comma makes the tuple== |
-| Pack / unpack | `t = 1, 2`<br>`a, b = t`<br>`first, *rest = t` | `O(n)` | `O(n)` | ==purple:`a, b = b, a` swaps without a temp== |
+| One item | `t = (x,)`<br>`t = x,` | `O(1)` | `O(1)` | ==pink:`(x)` is just `x` in brackets: the comma makes the tuple ?? Brackets only group. `(5)` is the int 5, `(5,)` is a 1-tuple, and `()` is the empty tuple.== |
+| Pack / unpack | `t = 1, 2`<br>`a, b = t`<br>`first, *rest = t` | `O(n)` | `O(n)` | ==purple:`a, b = b, a` swaps without a temp ?? The right side builds a tuple `(b, a)` first, then unpacks it into a and b. Also used in Fibonacci: `a, b = b, a + b`.== |
 | ➕ **Add** | | | | |
 | "Add" an item | `t + (x,)` | `O(n)` | `O(n)` | builds a whole new tuple: the only way to "add" |
 | 🔍 **Read and search** | | | | |
 | Length | `len(t)` | `O(1)` | `O(1)` | |
-| Index | `t[i]` | `O(1)` | `O(1)` | ==orange:`IndexError` if out of range== |
+| Index | `t[i]` | `O(1)` | `O(1)` | ==orange:`IndexError` if out of range ?? Reading or writing past the end raises `IndexError`. Negative indexes count from the end: `lst[-1]` is the last item.== |
 | Membership | `x in t` | `O(n)` | `O(1)` | |
 | Find / count | `t.index(x)`<br>`t.count(x)` | `O(n)` | `O(1)` | the only two methods a tuple has |
 | Slice | `t[i:j]` | `O(k)` | `O(k)` | |
 | ✏️ **Update and reorder** | | | | |
-| Change an item | `t[0] = x`<br>`t.append(x)` | ==off:not allowed== | | ==orange:`TypeError` / `AttributeError`== |
-| A list inside a tuple | `t = ([1], 2)`<br>`t[0].append(3)` | `O(1)*` | `O(1)*` | ==pink:works! The tuple can't change, the list inside it can== |
+| Change an item | `t[0] = x`<br>`t.append(x)` | ==off:not allowed ?? This type doesn't support the operation. The notes say which error you get and what to do instead.== | | ==orange:`TypeError` / `AttributeError` ?? `t[0] = x` raises `TypeError` (no item assignment). `t.append(x)` raises `AttributeError` (tuples have no `append`).== |
+| A list inside a tuple | `t = ([1], 2)`<br>`t[0].append(3)` | `O(1)*` | `O(1)*` | ==pink:works! The tuple can't change, the list inside it can ?? The tuple holds a reference to the list, and that reference never changes. The list it points to is still mutable. Such a tuple is also unhashable.== |
 | Sort | `sorted(t)`<br>`tuple(sorted(t))` | `O(n log n)` | `O(n)` | `sorted` returns a list |
 | 📦 **Whole collection** | | | | |
 | Iterate | `for x in t` | `O(n)` | `O(1)` | |
-| Hash | `hash(t)`<br>`{(r, c): v}` | `O(n)` | `O(1)` | ==yellow:hashable only if every item is: `(1, [2])` raises `TypeError`== |
-| Compare | `(1, 5) < (2, 0)` | `O(n)` | `O(1)` | ==purple:item by item, left to right: sort by several keys with `key=lambda p: (p.age, p.name)`== |
+| Hash | `hash(t)`<br>`{(r, c): v}` | `O(n)` | `O(1)` | ==yellow:hashable only if every item is: `(1, [2])` raises `TypeError` ?? A tuple's hash combines its items' hashes. If one item is a list (unhashable), the tuple can't be hashed either, so it can't be a dict key.== |
+| Compare | `(1, 5) < (2, 0)` | `O(n)` | `O(1)` | ==purple:item by item, left to right: sort by several keys with `key=lambda p: (p.age, p.name)` ?? Tuples compare their first items; only on a tie do they look at the second. So a tuple key sorts by age, then by name for equal ages. Negate a number for descending: `(-p.score, p.name)`.== |
 
 ### 🔒 `str` (immutable), operation by operation
 
@@ -1348,30 +1348,30 @@ The first row shows what each object actually looks like in memory in CPython, t
 |---|---|---|---|---|
 | 🆕 **Create** | | | | |
 | Empty | `s = ""`<br>`str()` | `O(1)` | `O(1)` | |
-| Join | `"".join(parts)`<br>`", ".join(map(str, nums))` | `O(n)` | `O(n)` | ==green:the fix for `+=`== ==orange:every part must already be a `str`== |
+| Join | `"".join(parts)`<br>`", ".join(map(str, nums))` | `O(n)` | `O(n)` | ==green:the fix for `+=` ?? `"".join` measures all the pieces, allocates once and copies each character once: `O(n)` instead of `O(n²)`.== ==orange:every part must already be a `str` ?? `",".join([1, 2])` raises `TypeError: expected str instance, int found`. Convert first: `",".join(map(str, nums))`.== |
 | Repeat | `"ab" * k` | `O(k)` | `O(k)` | k = length of the result |
-| Number ↔ string | `int("42")`<br>`str(42)`<br>`f"{x:.2f}"` | `O(n)` | `O(n)` | n = number of digits ==orange:`int("4.2")` raises `ValueError`== |
+| Number ↔ string | `int("42")`<br>`str(42)`<br>`f"{x:.2f}"` | `O(n)` | `O(n)` | n = number of digits ==orange:`int("4.2")` raises `ValueError` ?? `int()` parses whole-number text only. Use `int(float("4.2"))` to truncate, or `float("4.2")` to keep the decimal.== |
 | ➕ **Add** | | | | |
-| Concatenate | `a + b` | `O(n+m)` | `O(n+m)` | ==yellow:strings are immutable: every change builds a new string== |
-| Build in a loop with `+=` | `for w in words: s += w` | `O(n²)` | `O(n)` | ==pink:re-copies everything each time (section 14)== |
+| Concatenate | `a + b` | `O(n+m)` | `O(n+m)` | ==yellow:strings are immutable: every change builds a new string ?? `upper()`, `replace()`, `+` and so on never touch the original. They return a new string, which costs `O(n)` time and memory.== |
+| Build in a loop with `+=` | `for w in words: s += w` | `O(n²)` | `O(n)` | ==pink:re-copies everything each time (section 14) ?? Each `+=` copies the whole string built so far into a new one: 1 + 2 + ... + n copies, which is `O(n²)`. CPython sometimes optimises this, but you can't rely on it.== |
 | 🔍 **Read and search** | | | | |
 | Length | `len(s)` | `O(1)` | `O(1)` | |
 | Index | `s[i]` | `O(1)` | `O(1)` | gives a 1-character string; Python has no separate char type |
 | Slice | `s[i:j]`<br>`s[::-1]` | `O(k)` | `O(k)` | `s[::-1]` reverses |
 | Substring test | `sub in s` | `O(n)` | `O(1)` | roughly `O(n + m)` for an m-long `sub` in modern CPython |
-| Find | `s.find(sub)`<br>`s.rfind(sub)`<br>`s.index(sub)` | `O(n)` | `O(1)` | ==green:`find` returns -1==<br>==orange:`index` raises `ValueError`== |
-| Count | `s.count(sub)` | `O(n)` | `O(1)` | ==pink:non-overlapping: `"aaa".count("aa")` is 1== |
+| Find | `s.find(sub)`<br>`s.rfind(sub)`<br>`s.index(sub)` | `O(n)` | `O(1)` | ==green:`find` returns -1 ?? `"abc".find("z")` is -1, so there's no exception to catch. Remember that -1 is a valid index elsewhere, so don't use it as one by accident.==<br>==orange:`index` raises `ValueError` ?? `"abc".index("z")` raises `ValueError: substring not found`. Use it when a missing value is a real error.== |
+| Count | `s.count(sub)` | `O(n)` | `O(1)` | ==pink:non-overlapping: `"aaa".count("aa")` is 1 ?? After a match, the search resumes after it, so overlapping occurrences aren't counted.== |
 | Prefix / suffix | `s.startswith(p)`<br>`s.endswith(("a", "b"))` | `O(k)` | `O(1)` | k = prefix length; accepts a tuple of options |
-| Character tests | `s.isdigit()`<br>`s.isalpha()`<br>`s.isalnum()` | `O(n)` | `O(1)` | ==pink:all are `False` for the empty string== |
+| Character tests | `s.isdigit()`<br>`s.isalpha()`<br>`s.isalnum()` | `O(n)` | `O(1)` | ==pink:all are `False` for the empty string ?? `"".isdigit()` is `False`, so an empty input won't pass a digits check. Also, `isdigit()` is `False` for `"-5"` and `"3.2"`.== |
 | ✏️ **Update and reorder** | | | | |
-| Replace | `s = s.replace(a, b)` | `O(n)` | `O(n)` | ==pink:`s.replace(a, b)` on its own changes nothing: assign the result== |
+| Replace | `s = s.replace(a, b)` | `O(n)` | `O(n)` | ==pink:`s.replace(a, b)` on its own changes nothing: assign the result ?? Strings are immutable, so `replace` returns a new string. Write `s = s.replace(a, b)`. The same goes for `strip`, `lower` and `upper`.== |
 | Strip / case | `s.strip()`<br>`s.lower()`<br>`s.upper()` | `O(n)` | `O(n)` | each returns a new string |
-| Change one character | `s[:i] + c + s[i+1:]` | `O(n)` | `O(n)` | ==orange:`s[i] = c` raises `TypeError`==<br>many edits: `list(s)`, edit, `"".join` |
-| Sort characters | `"".join(sorted(s))` | `O(n log n)` | `O(n)` | ==purple:anagram check: `sorted(a) == sorted(b)` or `Counter(a) == Counter(b)`== |
+| Change one character | `s[:i] + c + s[i+1:]` | `O(n)` | `O(n)` | ==orange:`s[i] = c` raises `TypeError` ?? `'str' object does not support item assignment`. Use slicing to build a new string, or turn it into a list, edit it and join.==<br>many edits: `list(s)`, edit, `"".join` |
+| Sort characters | `"".join(sorted(s))` | `O(n log n)` | `O(n)` | ==purple:anagram check: `sorted(a) == sorted(b)` or `Counter(a) == Counter(b)` ?? Sorting is `O(n log n)`; counting is `O(n)`. Both treat "listen" and "silent" as equal.== |
 | 📦 **Whole collection** | | | | |
-| Split | `s.split()`<br>`s.split(",")` | `O(n)` | `O(n)` | ==pink:`split()` drops empty pieces, `split(" ")` keeps them== |
-| Compare | `a == b`<br>`a < b` | `O(n)` | `O(1)` | lexicographic, by code point ==pink:`"Z" < "a"`: uppercase sorts first== |
-| Char ↔ code | `ord("a")`<br>`chr(97)` | `O(1)` | `O(1)` | ==purple:`ord(c) - ord("a")` maps a–z to 0–25== |
+| Split | `s.split()`<br>`s.split(",")` | `O(n)` | `O(n)` | ==pink:`split()` drops empty pieces, `split(" ")` keeps them ?? `"a  b".split()` is `["a", "b"]`, but `"a  b".split(" ")` is `["a", "", "b"]`. With no argument, `split()` also trims the ends.== |
+| Compare | `a == b`<br>`a < b` | `O(n)` | `O(1)` | lexicographic, by code point ==pink:`"Z" < "a"`: uppercase sorts first ?? Strings compare by code point, and every uppercase letter (65–90) comes before every lowercase one (97–122). For case-insensitive order use `sorted(words, key=str.lower)`.== |
+| Char ↔ code | `ord("a")`<br>`chr(97)` | `O(1)` | `O(1)` | ==purple:`ord(c) - ord("a")` maps a–z to 0–25 ?? Turns a letter into an array index, as in `counts = [0] * 26; counts[ord(c) - ord("a")] += 1`. `chr(i + ord("a"))` goes back.== |
 | Hash | `hash(s)` | `O(n)` | `O(1)` | computed once, then cached on the string |
 
 ### ✏️ `dict` (mutable), operation by operation
@@ -1385,53 +1385,53 @@ The first row shows what each object actually looks like in memory in CPython, t
 | ➕ **Add** | | | | |
 | Insert / update | `d[k] = v` | `O(1)*` | `O(1)*` | the table grows when about 2/3 full |
 | Insert if missing | `d.setdefault(k, []).append(x)` | `O(1)*` | `O(1)*` | returns the existing value if `k` is already there |
-| Count with get | `d[x] = d.get(x, 0) + 1` | `O(1)*` | `O(1)*` | ==purple:the classic frequency count== |
+| Count with get | `d[x] = d.get(x, 0) + 1` | `O(1)*` | `O(1)*` | ==purple:the classic frequency count ?? `d.get(x, 0)` returns 0 the first time x appears, so one line handles new and seen keys. `Counter(items)` does the whole loop for you.== |
 | Merge | `d.update(other)`<br>`d \|= other` | `O(m)` | `O(m)` | right side wins on clashes |
 | Merge into new | `a \| b` (3.9+)<br>`{**a, **b}` | `O(n+m)` | `O(n+m)` | |
-| Unhashable key | `d[[1, 2]] = 0` | ==off:not allowed== | | ==orange:`TypeError`: use a tuple `d[(1, 2)]`== |
+| Unhashable key | `d[[1, 2]] = 0` | ==off:not allowed ?? This type doesn't support the operation. The notes say which error you get and what to do instead.== | | ==orange:`TypeError`: use a tuple `d[(1, 2)]` ?? Lists are unhashable, so they can't be keys. Convert them: `d[tuple(lst)]`. This is common for memoising on a path or a grid cell.== |
 | ➖ **Remove** | | | | |
-| Delete | `del d[k]`<br>`d.pop(k)`<br>`d.pop(k, None)` | `O(1)` | `O(1)` | ==green:`pop(k, None)` never raises== |
-| Pop last inserted | `d.popitem()` | `O(1)` | `O(1)` | LIFO order (3.7+) ==orange:`KeyError` on empty== |
+| Delete | `del d[k]`<br>`d.pop(k)`<br>`d.pop(k, None)` | `O(1)` | `O(1)` | ==green:`pop(k, None)` never raises ?? With a default, `pop` returns it when the key is missing instead of raising `KeyError`. It's handy for "remove if present".== |
+| Pop last inserted | `d.popitem()` | `O(1)` | `O(1)` | LIFO order (3.7+) ==orange:`KeyError` on empty ?? `d.popitem()` and `st.pop()` have nothing to return from an empty container, so they raise `KeyError`.== |
 | Clear | `d.clear()` | `O(n)` | `O(1)` | |
 | 🔍 **Read and search** | | | | |
-| Read | `d[k]` | `O(1)` | `O(1)` | ==orange:`KeyError` if missing== |
-| Safe read | `d.get(k)`<br>`d.get(k, 0)` | `O(1)` | `O(1)` | ==green:returns `None` (or your default) instead of raising== |
-| Membership | `k in d` | `O(1)` | `O(1)` | ==yellow:checks KEYS only== |
-| Search values | `v in d.values()` | `O(n)` | `O(1)` | ==pink:a linear scan: keep a second dict if you need it often== |
+| Read | `d[k]` | `O(1)` | `O(1)` | ==orange:`KeyError` if missing ?? Deleting or reading a key that isn't there raises `KeyError`. Use `d.pop(k, None)` or `d.get(k)`, or check `k in d` first.== |
+| Safe read | `d.get(k)`<br>`d.get(k, 0)` | `O(1)` | `O(1)` | ==green:returns `None` (or your default) instead of raising ?? `d.get("x")` is `None` for a missing key, and `d.get("x", 0)` is 0. Note that it doesn't insert the key.== |
+| Membership | `k in d` | `O(1)` | `O(1)` | ==yellow:checks KEYS only ?? `"a" in {"a": 1}` is True, but `1 in {"a": 1}` is False. Use `in d.values()` for values, which is `O(n)`.== |
+| Search values | `v in d.values()` | `O(n)` | `O(1)` | ==pink:a linear scan: keep a second dict if you need it often ?? Values aren't indexed. If you look up by value a lot, also maintain a reverse dict `value → key` so each lookup is `O(1)`.== |
 | Length | `len(d)` | `O(1)` | `O(1)` | |
-| Key with max value | `max(d, key=d.get)` | `O(n)` | `O(1)` | ==orange:`ValueError` on an empty dict== |
+| Key with max value | `max(d, key=d.get)` | `O(n)` | `O(1)` | ==orange:`ValueError` on an empty dict ?? `max(d, key=d.get)` has no keys to compare. Guard with `if d:`, or pass `default=None`.== |
 | ✏️ **Update and reorder** | | | | |
 | Sort by key / value | `sorted(d)`<br>`sorted(d.items(), key=lambda kv: kv[1])` | `O(n log n)` | `O(n)` | returns a list; rebuild with `dict(...)` if needed |
 | 📦 **Whole collection** | | | | |
-| Iterate | `for k in d`<br>`for k, v in d.items()`<br>`d.values()` | `O(n)` | `O(1)` | ==orange:adding or removing keys while looping raises `RuntimeError`: loop over `list(d)`== |
+| Iterate | `for k in d`<br>`for k, v in d.items()`<br>`d.values()` | `O(n)` | `O(1)` | ==orange:adding or removing keys while looping raises `RuntimeError`: loop over `list(d)` ?? `list(d)` snapshots the keys, so you can delete safely inside the loop. Changing values of existing keys is fine without the snapshot.== |
 | Views | `d.keys()`<br>`d.values()`<br>`d.items()` | `O(1)` | `O(1)` | live views, not copies; `list(d)` takes a snapshot in `O(n)` |
 | Copy | `d.copy()`<br>`dict(d)` | `O(n)` | `O(n)` | shallow |
-| Equality | `a == b` | `O(n)` | `O(1)` | ==blue:insertion order is ignored for `==`== |
+| Equality | `a == b` | `O(n)` | `O(1)` | ==blue:insertion order is ignored for `==` ?? `{"a": 1, "b": 2} == {"b": 2, "a": 1}` is True, even though they iterate in different orders. (`OrderedDict` does compare order.)== |
 | ⭐ **Special tools** | | | | |
-| Counter | `c = Counter(it)`<br>`c[x]` | `O(n)` | `O(k)` | k = distinct items ==green:missing keys read as 0== |
+| Counter | `c = Counter(it)`<br>`c[x]` | `O(n)` | `O(k)` | k = distinct items ==green:missing keys read as 0 ?? `Counter("aab")["z"]` is 0 and doesn't raise, so you can do `c[x] += 1` without initialising. Unlike defaultdict, reading doesn't add the key.== |
 | Top k | `c.most_common(k)` | `O(n log k)` | `O(k)` | `O(n log n)` with no k |
-| defaultdict | `g = defaultdict(list)`<br>`g[k].append(x)` | `O(1)*` | `O(1)*` | ==purple:grouping, adjacency lists== ==pink:even READING `g[k]` creates the key== |
+| defaultdict | `g = defaultdict(list)`<br>`g[k].append(x)` | `O(1)*` | `O(1)*` | ==purple:grouping, adjacency lists ?? `graph = defaultdict(list)`, then `for u, v in edges: graph[u].append(v)`. For grouping anagrams: `groups["".join(sorted(w))].append(w)`.== ==pink:even READING `g[k]` creates the key ?? `if g[k]:` on a defaultdict inserts `k` with an empty value, so the dict grows and `len(g)` changes. Use `k in g` or `g.get(k)` to just look.== |
 
 ### ✏️ `set` (mutable), operation by operation
 
 | Operation | Code | Time | Space | Notes |
 |---|---|---|---|---|
 | 🆕 **Create** | | | | |
-| Empty | `st = set()` | `O(1)` | `O(1)` | ==pink:`{}` makes a dict, not a set== |
+| Empty | `st = set()` | `O(1)` | `O(1)` | ==pink:`{}` makes a dict, not a set ?? Empty braces are a dict literal. `set()` is the only way to write an empty set; `{1, 2}` with items is a set.== |
 | Build | `set(it)`<br>`{x % 3 for x in nums}` | `O(n)` | `O(n)` | duplicates disappear |
-| Dedupe a list | `list(set(lst))`<br>`list(dict.fromkeys(lst))` | `O(n)` | `O(n)` | ==green:`dict.fromkeys` keeps the original order, `set` doesn't== |
+| Dedupe a list | `list(set(lst))`<br>`list(dict.fromkeys(lst))` | `O(n)` | `O(n)` | ==green:`dict.fromkeys` keeps the original order, `set` doesn't ?? `list(dict.fromkeys([3, 1, 3, 2]))` is `[3, 1, 2]`: duplicates go and first-seen order stays. `list(set(...))` can come back in any order.== |
 | Set of sets | `{frozenset(a), frozenset(b)}` | `O(n)` | `O(n)` | `frozenset` is the immutable, hashable set |
 | ➕ **Add** | | | | |
 | Add | `st.add(x)` | `O(1)*` | `O(1)*` | adding an existing item does nothing |
-| Unhashable item | `st.add([1, 2])` | ==off:not allowed== | | ==orange:`TypeError`: add a tuple instead== |
+| Unhashable item | `st.add([1, 2])` | ==off:not allowed ?? This type doesn't support the operation. The notes say which error you get and what to do instead.== | | ==orange:`TypeError`: add a tuple instead ?? Set items must be hashable. `st.add((r, c))` works; `st.add([r, c])` raises `TypeError: unhashable type: 'list'`.== |
 | ➖ **Remove** | | | | |
-| Remove | `st.remove(x)` | `O(1)` | `O(1)` | ==orange:`KeyError` if missing== |
-| Remove if present | `st.discard(x)` | `O(1)` | `O(1)` | ==green:never raises== |
-| Pop | `st.pop()` | `O(1)` | `O(1)` | ==pink:an arbitrary item== ==orange:`KeyError` on empty== |
+| Remove | `st.remove(x)` | `O(1)` | `O(1)` | ==orange:`KeyError` if missing ?? Deleting or reading a key that isn't there raises `KeyError`. Use `d.pop(k, None)` or `d.get(k)`, or check `k in d` first.== |
+| Remove if present | `st.discard(x)` | `O(1)` | `O(1)` | ==green:never raises ?? `discard` is the forgiving version of `remove`: no error if the item is missing.== |
+| Pop | `st.pop()` | `O(1)` | `O(1)` | ==pink:an arbitrary item ?? You get whatever item is first in the hash table, not the smallest or newest. Use `min(st)` plus `remove` if you need a specific one.== ==orange:`KeyError` on empty ?? `d.popitem()` and `st.pop()` have nothing to return from an empty container, so they raise `KeyError`.== |
 | 🔍 **Read and search** | | | | |
-| Membership | `x in st` | `O(1)` | `O(1)` | ==purple:the "have I seen this?" check behind two-sum, duplicates, cycles== |
+| Membership | `x in st` | `O(1)` | `O(1)` | ==purple:the "have I seen this?" check behind two-sum, duplicates, cycles ?? Keep a `seen` set as you loop. Each `x in seen` and `seen.add(x)` is `O(1)`, so the whole scan is `O(n)`.== |
 | Length | `len(st)` | `O(1)` | `O(1)` | |
-| Index | `st[0]` | ==off:not allowed== | | ==orange:`TypeError`: sets have no positions== |
+| Index | `st[0]` | ==off:not allowed ?? This type doesn't support the operation. The notes say which error you get and what to do instead.== | | ==orange:`TypeError`: sets have no positions ?? `st[0]` raises `TypeError: 'set' object is not subscriptable`. Convert with `list(st)` or `sorted(st)` if you need positions.== |
 | 📦 **Whole collection** | | | | |
 | Union | `a \| b`<br>`a.union(it)` | `O(n+m)` | `O(n+m)` | |
 | Intersection | `a & b` | `O(min(n,m))` | `O(min(n,m))` | loops over the smaller set |
@@ -1439,10 +1439,10 @@ The first row shows what each object actually looks like in memory in CPython, t
 | Symmetric difference | `a ^ b` | `O(n+m)` | `O(n+m)` | in exactly one of the two |
 | In-place versions | `a \|= b`<br>`a &= b`<br>`a -= b`<br>`a.update(it)` | `O(m)` | `O(m)` | m = size of the right-hand side; `&=` costs about the same as `&` |
 | Subset / disjoint | `a <= b`<br>`a.isdisjoint(b)` | `O(n)` | `O(1)` | `a < b` is a strict subset |
-| Iterate | `for x in st` | `O(n)` | `O(1)` | ==pink:order is arbitrary: never rely on it== |
+| Iterate | `for x in st` | `O(n)` | `O(1)` | ==pink:order is arbitrary: never rely on it ?? Small int sets often look sorted by coincidence (their hash is the number itself), but strings and larger sets aren't, and the order can change between runs.== |
 | Sort | `sorted(st)` | `O(n log n)` | `O(n)` | gives a list |
 | Copy / clear | `st.copy()`<br>`st.clear()` | `O(n)` | `O(n)`<br>`O(1)` | |
-| 1 and True | `{1, True, 1.0}` | `O(1)` | `O(1)` | ==pink:is `{1}`: `1 == True == 1.0` and they hash the same== |
+| 1 and True | `{1, True, 1.0}` | `O(1)` | `O(1)` | ==pink:is `{1}`: `1 == True == 1.0` and they hash the same ?? Sets (and dict keys) treat equal values as the same item, and `True` equals `1`. So `{1, True, 1.0}` keeps only the first one: `{1}`.== |
 
 ### ✏️ `collections.deque` (mutable), operation by operation
 
@@ -1451,45 +1451,45 @@ The first row shows what each object actually looks like in memory in CPython, t
 | 🆕 **Create** | | | | |
 | Create | `from collections import deque`<br>`dq = deque()` | `O(1)` | `O(1)` | |
 | From iterable | `deque([1, 2, 3])` | `O(n)` | `O(n)` | |
-| Bounded | `deque(maxlen=k)` | `O(1)` | `O(k)` | ==pink:appending to a full deque silently drops an item from the OTHER end== ==purple:"last k items" windows== |
+| Bounded | `deque(maxlen=k)` | `O(1)` | `O(k)` | ==pink:appending to a full deque silently drops an item from the OTHER end ?? `dq = deque([1, 2, 3], maxlen=3); dq.append(4)` gives `[2, 3, 4]`. No error, so it's easy to lose data by accident.== ==purple:"last k items" windows ?? `deque(maxlen=k)` is a ready-made sliding window, for example the last 5 readings for a moving average.== |
 | ➕ **Add** | | | | |
-| Append either end | `dq.append(x)`<br>`dq.appendleft(x)` | `O(1)` | `O(1)` | ==yellow:true `O(1)` at both ends, not amortized== |
-| Extend | `dq.extend(it)`<br>`dq.extendleft(it)` | `O(k)` | `O(k)` | ==pink:`extendleft([1, 2, 3])` puts them in as 3, 2, 1== |
+| Append either end | `dq.append(x)`<br>`dq.appendleft(x)` | `O(1)` | `O(1)` | ==yellow:true `O(1)` at both ends, not amortized ?? A list append is `O(1)` only on average, because it occasionally resizes. A deque just starts a new 64-slot block, so every end operation is constant time.== |
+| Extend | `dq.extend(it)`<br>`dq.extendleft(it)` | `O(k)` | `O(k)` | ==pink:`extendleft([1, 2, 3])` puts them in as 3, 2, 1 ?? It does `appendleft` once per item, so each new item lands in front of the previous one. `deque([0]).extendleft([1, 2, 3])` gives `[3, 2, 1, 0]`.== |
 | ➖ **Remove** | | | | |
-| Pop either end | `dq.pop()`<br>`dq.popleft()` | `O(1)` | `O(1)` | ==green:`append` + `popleft` is THE queue (BFS)== ==orange:`IndexError` on empty== |
+| Pop either end | `dq.pop()`<br>`dq.popleft()` | `O(1)` | `O(1)` | ==green:`append` + `popleft` is THE queue (BFS) ?? `q = deque([start])`, then `while q: node = q.popleft()` and `q.append(neighbour)`. Both ends are `O(1)`.== ==orange:`IndexError` on empty ?? Popping from an empty list, deque or heap raises `IndexError`. Check `if stack:` (or `if q:`) first.== |
 | Insert / delete in middle | `dq.insert(i, x)`<br>`del dq[i]`<br>`dq.remove(x)` | `O(n)` | `O(1)` | |
 | 🔍 **Read and search** | | | | |
 | Peek ends | `dq[0]`<br>`dq[-1]` | `O(1)` | `O(1)` | |
 | Index the middle | `dq[i]`<br>`dq[i] = x` | `O(n)` | `O(1)` | walks the blocks from the nearer end |
 | Membership | `x in dq` | `O(n)` | `O(1)` | |
 | Length | `len(dq)` | `O(1)` | `O(1)` | |
-| Slice | `dq[1:3]` | ==off:not allowed== | | ==orange:`TypeError`==<br>use `list(itertools.islice(dq, 1, 3))` |
+| Slice | `dq[1:3]` | ==off:not allowed ?? This type doesn't support the operation. The notes say which error you get and what to do instead.== | | ==orange:`TypeError` ?? Strings and tuples are immutable: `s[0] = "x"` raises `TypeError: 'str' object does not support item assignment`.==<br>use `list(itertools.islice(dq, 1, 3))` |
 | ✏️ **Update and reorder** | | | | |
 | Rotate | `dq.rotate(k)`<br>`dq.rotate(-k)` | `O(k)` | `O(1)` | right by k / left by k |
 | Sort / reverse | `sorted(dq)`<br>`dq.reverse()` | `O(n log n)` | `O(n)` | no `.sort()` method |
 | 📦 **Whole collection** | | | | |
-| Iterate | `for x in dq` | `O(n)` | `O(1)` | ==orange:changing it while looping raises `RuntimeError`== |
-| Monotonic queue | pop from the back while smaller, `popleft` when out of window | `O(n)` | `O(k)` | ==purple:sliding window maximum, every item in and out once== |
+| Iterate | `for x in dq` | `O(n)` | `O(1)` | ==orange:changing it while looping raises `RuntimeError` ?? `RuntimeError: deque mutated during iteration`. Loop with `while dq:` and `popleft()` instead of `for x in dq` when you change it.== |
+| Monotonic queue | pop from the back while smaller, `popleft` when out of window | `O(n)` | `O(k)` | ==purple:sliding window maximum, every item in and out once ?? Keep indexes in decreasing order of value. Pop smaller ones from the back before appending, pop the front when it leaves the window, and the front is always the max. Total `O(n)`.== |
 
 ### ✏️ NumPy `ndarray` (mutable), operation by operation
 
 | Operation | Code | Time | Space | Notes |
 |---|---|---|---|---|
 | 🆕 **Create** | | | | |
-| From a list | `a = np.array([1, 2, 3])` | `O(n)` | `O(n)` | ==blue:one dtype: `[1, 2.5]` becomes all floats, add a string and everything becomes strings== |
-| Zeros / ones / fill | `np.zeros(n)`<br>`np.ones((r, c))`<br>`np.full(n, 7)` | `O(n)` | `O(n)` | ==pink:`np.zeros(n)` is FLOATS (0.0); pass `dtype=int` for ints== |
-| Uninitialised | `np.empty(n)` | `O(1)` | `O(n)` | ==pink:whatever bytes were in memory, not zeros== |
+| From a list | `a = np.array([1, 2, 3])` | `O(n)` | `O(n)` | ==blue:one dtype: `[1, 2.5]` becomes all floats, add a string and everything becomes strings ?? NumPy picks one type that fits everything. `np.array([1, "a"])` turns 1 into `"1"`, so maths no longer works. Check with `a.dtype`.== |
+| Zeros / ones / fill | `np.zeros(n)`<br>`np.ones((r, c))`<br>`np.full(n, 7)` | `O(n)` | `O(n)` | ==pink:`np.zeros(n)` is FLOATS (0.0); pass `dtype=int` for ints ?? The default dtype is float64, so indexing with values from it fails (`IndexError: arrays used as indices must be of integer type`). Use `np.zeros(n, dtype=int)`.== |
+| Uninitialised | `np.empty(n)` | `O(1)` | `O(n)` | ==pink:whatever bytes were in memory, not zeros ?? `np.empty` skips initialisation for speed. The values are leftovers, which may look like zeros by luck. Fill every slot before reading it.== |
 | Ranges | `np.arange(0, 10, 2)`<br>`np.linspace(0, 1, 5)` | `O(n)` | `O(n)` | `arange` excludes the end, `linspace` includes it |
 | ➕ **Add** | | | | |
-| Append | `np.append(a, x)` | `O(n)` | `O(n)` | ==pink:copies the whole array every time: `O(n²)` in a loop== ==green:build a list, convert once== |
+| Append | `np.append(a, x)` | `O(n)` | `O(n)` | ==pink:copies the whole array every time: `O(n²)` in a loop ?? Each call allocates n+1 items and copies n of them. Appending n items one by one costs 1 + 2 + ... + n copies.== ==green:build a list, convert once ?? Append to a Python list (`O(1)*` each), then `np.array(lst)` once at the end (`O(n)`).== |
 | Concatenate | `np.concatenate([a, b])`<br>`np.vstack([a, b])` | `O(n+m)` | `O(n+m)` | |
 | ➖ **Remove** | | | | |
 | Insert / delete | `np.insert(a, i, x)`<br>`np.delete(a, i)` | `O(n)` | `O(n)` | always a new array |
 | 🔍 **Read and search** | | | | |
-| Shape and size | `a.shape`<br>`a.size`<br>`a.ndim`<br>`len(a)` | `O(1)` | `O(1)` | ==blue:`len(a)` is the number of rows only== |
-| Read / write | `a[i]`<br>`a[r, c]`<br>`a[i] = x` | `O(1)` | `O(1)` | ==pink:writes are cast to the dtype: 3.9 into an int array stores 3== |
-| Slice | `a[i:j]`<br>`a[:, 0]`<br>`a[::-1]` | `O(1)` | `O(1)` | ==blue:a VIEW of the same memory== ==pink:changing the slice changes `a`: `.copy()` it== |
-| Boolean mask | `a[a > 0]`<br>`a[(a > 0) & (a < 9)]` | `O(n)` | `O(n)` | a copy ==pink:use `&` `\|` `~` with brackets, not `and` / `or`== |
+| Shape and size | `a.shape`<br>`a.size`<br>`a.ndim`<br>`len(a)` | `O(1)` | `O(1)` | ==blue:`len(a)` is the number of rows only ?? `len` returns the size of the first dimension. For a `(3, 4)` array it is 3. Use `a.size` for all 12 items.== |
+| Read / write | `a[i]`<br>`a[r, c]`<br>`a[i] = x` | `O(1)` | `O(1)` | ==pink:writes are cast to the dtype: 3.9 into an int array stores 3 ?? No error and no warning: the value is truncated toward zero to fit the int dtype. `a.astype(float)` first if you need decimals.== |
+| Slice | `a[i:j]`<br>`a[:, 0]`<br>`a[::-1]` | `O(1)` | `O(1)` | ==blue:a VIEW of the same memory ?? Basic slices (`a[1:3]`, `a[:, 0]`, `a[::-1]`) share memory with `a`: `O(1)`, no copy. Boolean and list indexing do copy.== ==pink:changing the slice changes `a`: `.copy()` it ?? `row = grid[0]; row[:] = 0` zeroes row 0 of `grid` too. `grid[0].copy()` gives an independent array.== |
+| Boolean mask | `a[a > 0]`<br>`a[(a > 0) & (a < 9)]` | `O(n)` | `O(n)` | a copy ==pink:use `&` `\|` `~` with brackets, not `and` / `or` ?? `and` asks for one True/False for the whole array and raises `ValueError`. Element-wise needs `&`, and brackets are required because `&` binds tighter than `>`: `(a > 0) & (a < 9)`.== |
 | Fancy index | `a[[0, 2, 4]]` | `O(k)` | `O(k)` | a copy, not a view |
 | Membership | `x in a`<br>`(a == x).any()` | `O(n)` | `O(n)` | |
 | Find | `np.where(a == x)[0]`<br>`np.argmax(a)` | `O(n)` | `O(n)` | |
@@ -1498,14 +1498,14 @@ The first row shows what each object actually looks like in memory in CPython, t
 | Unique | `np.unique(a)`<br>`np.unique(a, return_counts=True)` | `O(n log n)` | `O(n)` | sorts as a side effect |
 | Reshape / transpose | `a.reshape(r, c)`<br>`a.reshape(-1)`<br>`a.T` | `O(1)` | `O(1)` | usually a view; `-1` means "work it out" |
 | 📦 **Whole collection** | | | | |
-| Element-wise math | `a + b`<br>`a * 2`<br>`a ** 2`<br>`np.sqrt(a)` | `O(n)` | `O(n)` | ==yellow:vectorised: the loop runs in C== ==pink:on lists, `+` joins and `* 2` repeats== |
+| Element-wise math | `a + b`<br>`a * 2`<br>`a ** 2`<br>`np.sqrt(a)` | `O(n)` | `O(n)` | ==yellow:vectorised: the loop runs in C ?? `a * 2` loops over raw numbers in compiled code with no per-item Python overhead. It's the main reason to use NumPy.== ==pink:on lists, `+` joins and `* 2` repeats ?? `[1, 2] + [3, 4]` is `[1, 2, 3, 4]` and `[1, 2] * 2` is `[1, 2, 1, 2]`. With arrays, the same expressions give `[4, 6]` and `[2, 4]`.== |
 | Broadcasting | `a + 10`<br>`matrix - row` | `O(n)` | `O(n)` | smaller shapes stretch to fit |
 | Aggregates | `a.sum()`<br>`a.mean()`<br>`a.max()`<br>`a.argmax()` | `O(n)` | `O(1)` | `axis=0` down columns, `axis=1` across rows |
 | Copy | `a.copy()` | `O(n)` | `O(n)` | |
-| Compare | `a == b`<br>`np.array_equal(a, b)` | `O(n)` | `O(n)` | ==pink:`==` gives an array of True/False== |
-| Truth test | `if a:` | ==off:not allowed== | | ==orange:`ValueError` (ambiguous) for 2+ items== ==green:use `a.any()` or `a.all()`== |
+| Compare | `a == b`<br>`np.array_equal(a, b)` | `O(n)` | `O(n)` | ==pink:`==` gives an array of True/False ?? Compare whole arrays with `np.array_equal(a, b)`, or `(a == b).all()`.== |
+| Truth test | `if a:` | ==off:not allowed ?? This type doesn't support the operation. The notes say which error you get and what to do instead.== | | ==orange:`ValueError` (ambiguous) for 2+ items ?? `if np.array([1, 0]):` raises `ValueError: The truth value of an array with more than one element is ambiguous`. NumPy won't guess whether you mean any or all.== ==green:use `a.any()` or `a.all()` ?? `a.any()` is True if at least one item is truthy; `a.all()` only if every item is. For "is it empty?" use `a.size == 0`.== |
 | Back to a list | `a.tolist()` | `O(n)` | `O(n)` | gives plain Python ints and floats |
-| Overflow | `np.array([2**62]) * 4` | `O(n)` | `O(n)` | ==pink:fixed-size ints wrap around silently; Python ints never overflow== |
+| Overflow | `np.array([2**62]) * 4` | `O(n)` | `O(n)` | ==pink:fixed-size ints wrap around silently; Python ints never overflow ?? int64 holds up to about 9.2 × 10¹⁸. Past that, values wrap to negative with no error. Python's own `int` just grows bigger.== |
 
 ### `heapq` (a min-heap stored in a plain list)
 
@@ -1513,19 +1513,19 @@ The first row shows what each object actually looks like in memory in CPython, t
 |---|---|---|---|---|
 | 🆕 **Create** | | | | |
 | Empty | `heap = []` | `O(1)` | `O(1)` | `import heapq` |
-| Heapify | `heapq.heapify(lst)` | `O(n)` | `O(1)` | ==yellow:`O(n)`, not `O(n log n)`== (section 24), in place |
+| Heapify | `heapq.heapify(lst)` | `O(n)` | `O(1)` | ==yellow:`O(n)`, not `O(n log n)` ?? Heapify sifts down from the middle of the list. Most nodes are near the bottom and move only a step or two, and the total work sums to `O(n)`.== (section 24), in place |
 | ➕ **Add** | | | | |
 | Push | `heapq.heappush(heap, x)` | `O(log n)` | `O(1)*` | |
 | Push then pop | `heapq.heappushpop(heap, x)` | `O(log n)` | `O(1)` | faster than the two calls |
 | ➖ **Remove** | | | | |
-| Pop smallest | `heapq.heappop(heap)` | `O(log n)` | `O(1)` | ==orange:`IndexError` on empty== |
+| Pop smallest | `heapq.heappop(heap)` | `O(log n)` | `O(1)` | ==orange:`IndexError` on empty ?? Popping from an empty list, deque or heap raises `IndexError`. Check `if stack:` (or `if q:`) first.== |
 | 🔍 **Read and search** | | | | |
-| Peek smallest | `heap[0]` | `O(1)` | `O(1)` | ==pink:`heap[1]` is NOT the second smallest: a heap is not sorted== |
+| Peek smallest | `heap[0]` | `O(1)` | `O(1)` | ==pink:`heap[1]` is NOT the second smallest: a heap is not sorted ?? The heap only promises each parent ≤ its children. The second smallest is `heap[1]` or `heap[2]`, and beyond that there's no order. Pop to get items in order.== |
 | Search / remove any item | `x in heap`<br>`heap.remove(x)` + `heapify` | `O(n)` | `O(1)` | heaps only make the minimum fast |
 | 📦 **Whole collection** | | | | |
-| k smallest / largest | `heapq.nsmallest(k, it)`<br>`heapq.nlargest(k, it)` | `O(n log k)` | `O(k)` | ==purple:top-k: keep a heap of size k== |
-| Max-heap | `heappush(heap, -x)`<br>`-heappop(heap)` | `O(log n)` | `O(1)` | ==purple:negate on the way in and out== |
-| Priority queue | `heappush(heap, (prio, i, item))` | `O(log n)` | `O(1)` | ==pink:on equal priorities the next field is compared: add a counter `i` so items never are== |
+| k smallest / largest | `heapq.nsmallest(k, it)`<br>`heapq.nlargest(k, it)` | `O(n log k)` | `O(k)` | ==purple:top-k: keep a heap of size k ?? For the k largest, keep a MIN-heap of size k. Push each item and pop when the size exceeds k. What remains is the top k, in `O(n log k)`.== |
+| Max-heap | `heappush(heap, -x)`<br>`-heappop(heap)` | `O(log n)` | `O(1)` | ==purple:negate on the way in and out ?? heapq only does min-heaps. Push `-x`, and `-heappop(h)` gives the largest. For tuples, negate the priority: `(-score, name)`.== |
+| Priority queue | `heappush(heap, (prio, i, item))` | `O(log n)` | `O(1)` | ==pink:on equal priorities the next field is compared: add a counter `i` so items never are ?? `(1, {"a": 1})` vs `(1, {"b": 2})` compares the dicts and raises `TypeError`. `(prio, i, item)` with a unique, increasing i settles every tie first.== |
 | Merge sorted inputs | `heapq.merge(a, b, c)` | `O(n log k)` | `O(k)` | k = number of inputs, lazy iterator |
 
 ---
@@ -1536,92 +1536,92 @@ The short version of everything above: what each structure is, when to reach for
 
 ### `list`: the default, ordered, growable sequence
 
-- A dynamic array of references: ==yellow:`O(1)` to read any index, `O(1)*` to append, `O(n)` to insert or delete anywhere but the end.==
-- Create: `nums = []`, `nums = [0] * n`, `grid = [[0] * cols for _ in range(rows)]` ==pink:never `[[0] * cols] * rows`==
+- A dynamic array of references: ==yellow:`O(1)` to read any index, `O(1)*` to append, `O(n)` to insert or delete anywhere but the end. ?? It all comes from one contiguous array of pointers: jumping to an index is arithmetic, the end has spare room, and anywhere else needs a shift.==
+- Create: `nums = []`, `nums = [0] * n`, `grid = [[0] * cols for _ in range(rows)]` ==pink:never `[[0] * cols] * rows` ?? That repeats ONE row object `rows` times, so writing to one cell writes to that column in every row.==
 - Stack: `stack.append(x)`, `stack.pop()`, `stack[-1]` to peek, `if stack:` to test for empty.
-- ==pink:Not a queue:== `lst.pop(0)` is `O(n)`. ==green:Use `deque.popleft()`.==
-- ==pink:Not a lookup table:== `x in lst` is `O(n)`. ==green:Use a set or dict.==
+- ==pink:Not a queue: ?? Taking from the front of a list shifts everything, so each `pop(0)` is `O(n)`.== `lst.pop(0)` is `O(n)`. ==green:Use `deque.popleft()`. ?? `from collections import deque`. `popleft()` is `O(1)`.==
+- ==pink:Not a lookup table: ?? `x in lst` checks items one by one. That's fine once, but slow inside a loop.== `x in lst` is `O(n)`. ==green:Use a set or dict. ?? Hash-based membership is `O(1)` on average. Build it once with `set(lst)`.==
 - Slicing copies: `lst[i:j]`, `lst[::-1]`, `lst[:]`. Slices never raise `IndexError`.
-- `lst.sort()` sorts in place and ==pink:returns `None`==; `sorted(lst)` returns a new list. Both take `key=` and `reverse=True` and are stable.
+- `lst.sort()` sorts in place and ==pink:returns `None` ?? `lst.sort()` sorts in place and returns `None`, so `x = lst.sort()` sets x to `None`. Use `sorted(lst)` to get a new list back.==; `sorted(lst)` returns a new list. Both take `key=` and `reverse=True` and are stable.
 - `b = a` is the same list under two names; `a.copy()` is a shallow copy (section 30).
 - Handy: `enumerate(lst)`, `zip(a, b)`, `lst[-1]`, `sum(lst)`, `max(lst, key=f)`, `lst.index(x)`.
 
 ### `tuple`: a fixed, hashable record
 
-- An immutable list: same `O(1)` indexing, ==yellow:no way to add, remove or change items.==
-- ==pink:`(5)` is the number 5; `(5,)` is a tuple.== The comma makes the tuple, not the brackets.
-- ==green:Hashable, so it can be a dict key or set item:== `seen.add((r, c))`, `memo[(i, j)] = v`. Only if everything inside is hashable too.
+- An immutable list: same `O(1)` indexing, ==yellow:no way to add, remove or change items. ?? Tuples have only `count` and `index`. Any "change" means building a new tuple.==
+- ==pink:`(5)` is the number 5; `(5,)` is a tuple. ?? The trailing comma is what makes a 1-item tuple. Forgetting it is a common bug when passing `args=(x,)`.== The comma makes the tuple, not the brackets.
+- ==green:Hashable, so it can be a dict key or set item: ?? Use tuples for composite keys: grid cells `(r, c)`, memo keys `(i, j)` and edges `(u, v)`.== `seen.add((r, c))`, `memo[(i, j)] = v`. Only if everything inside is hashable too.
 - Unpacking: `x, y = point`, `a, b = b, a`, `first, *rest = items`, `for i, (k, v) in enumerate(d.items())`.
-- Compared item by item, left to right: ==purple:`sorted(people, key=lambda p: (-p.score, p.name))` sorts by score descending, then name.==
+- Compared item by item, left to right: ==purple:`sorted(people, key=lambda p: (-p.score, p.name))` sorts by score descending, then name. ?? Negating a number flips its order inside a tuple key, while the name still sorts A to Z.==
 - A little smaller and faster to build than a list, because it never reserves spare capacity.
 
 ### `str`: an immutable sequence of characters
 
-- ==yellow:Immutable: every "change" builds a new string, `O(n)`.==
-- ==pink:Building with `+=` in a loop is `O(n²)`.== ==green:Collect pieces in a list, then `"".join(pieces)`.==
+- ==yellow:Immutable: every "change" builds a new string, `O(n)`. ?? No string method changes the original. Each returns a new string, which is why strings can be dict keys.==
+- ==pink:Building with `+=` in a loop is `O(n²)`. ?? Each `+=` copies everything built so far. Over n steps that's about n²/2 character copies.== ==green:Collect pieces in a list, then `"".join(pieces)`. ?? `list.append` is `O(1)*` and `join` is `O(total length)`, so the whole build is linear.==
 - `s[i]`, `s[i:j]`, `s[::-1]`, `len(s)`, `sub in s`, `for ch in s`.
 - Find: `s.find(sub)` returns -1; `s.index(sub)` raises `ValueError`.
-- ==pink:Methods return new strings:== write `s = s.strip()`, not just `s.strip()`.
+- ==pink:Methods return new strings: ?? `s.strip()` alone does nothing visible. Keep the result: `s = s.strip()`.== write `s = s.strip()`, not just `s.strip()`.
 - Split and join: `s.split()` (any whitespace), `s.split(",")`, `",".join(words)`.
 - Tests: `s.isdigit()`, `s.isalpha()`, `s.isalnum()`, `s.isspace()`, `s.startswith(p)`.
 - Characters as numbers: `ord(c) - ord("a")` gives 0–25, `chr(ord("a") + i)` goes back.
-- ==purple:Palindrome: `s == s[::-1]`. Anagram: `Counter(a) == Counter(b)` or `sorted(a) == sorted(b)`.==
+- ==purple:Palindrome: `s == s[::-1]`. Anagram: `Counter(a) == Counter(b)` or `sorted(a) == sorted(b)`. ?? `s[::-1]` builds a reversed copy in `O(n)`. For a two-pointer palindrome check with `O(1)` extra space, compare `s[i]` and `s[~i]`.==
 - Change many characters: `chars = list(s)`, edit `chars[i]`, then `"".join(chars)`.
 
 ### `dict`: key → value lookup in `O(1)`
 
-- A hash table: ==yellow:`O(1)` average to get, set, delete and test `k in d`.== Costs more memory than a list.
-- ==blue:Keeps insertion order (Python 3.7+)==, but has no index: `d[0]` means the key `0`.
-- ==orange:`d[k]` raises `KeyError` for a missing key.== ==green:`d.get(k, default)` doesn't.==
+- A hash table: ==yellow:`O(1)` average to get, set, delete and test `k in d`. ?? The key's hash points almost straight at its slot. Only with many hash collisions does it degrade toward `O(n)`.== Costs more memory than a list.
+- ==blue:Keeps insertion order (Python 3.7+) ?? Iteration, `keys()`, `items()` and `popitem()` all follow insertion order. Older Pythons gave no such guarantee.==, but has no index: `d[0]` means the key `0`.
+- ==orange:`d[k]` raises `KeyError` for a missing key. ?? Use `d.get(k)`, `k in d`, `setdefault`, or a `defaultdict`/`Counter` when keys may be missing.== ==green:`d.get(k, default)` doesn't. ?? It returns the default and doesn't insert anything.==
 - Counting: `counts[x] = counts.get(x, 0) + 1`, or simply `Counter(items)`.
-- Grouping: `groups = defaultdict(list)`, then `groups[key].append(item)`. ==pink:Reading a missing key on a defaultdict creates it.==
-- Loop: `for k in d`, `for v in d.values()`, `for k, v in d.items()`. ==orange:Don't add or delete keys while looping over the dict itself.==
-- ==pink:`k in d` checks keys; `v in d.values()` is an `O(n)` scan.==
+- Grouping: `groups = defaultdict(list)`, then `groups[key].append(item)`. ==pink:Reading a missing key on a defaultdict creates it. ?? `if dd[k]:` adds `k` with an empty list or 0. Check with `k in dd` when you only want to look.==
+- Loop: `for k in d`, `for v in d.values()`, `for k, v in d.items()`. ==orange:Don't add or delete keys while looping over the dict itself. ?? Python raises `RuntimeError: dictionary changed size during iteration`. Loop over `list(d)` instead.==
+- ==pink:`k in d` checks keys; `v in d.values()` is an `O(n)` scan. ?? Only keys are hashed. Values are just stored next to them.==
 - Keys must be hashable: str, int, tuple, frozenset. Never a list, dict or set.
 - Merge: `d.update(other)`, `a | b` (3.9+). Best key: `max(d, key=d.get)`.
-- ==purple:Two-sum pattern: store `value → index` and look up `target - x` in `O(1)`.==
+- ==purple:Two-sum pattern: store `value → index` and look up `target - x` in `O(1)`. ?? `seen = {}`, then for each `i, x`: if `target - x in seen`, return `seen[target - x], i`; otherwise set `seen[x] = i`. One pass, `O(n)`.==
 
 ### `set`: unique items, `O(1)` membership
 
-- A hash table with keys only: ==yellow:`O(1)` average add, remove and `x in st`.==
-- ==pink:`{}` is an empty dict. An empty set is `set()`.==
-- ==pink:No order and no indexing:== `st[0]` is a `TypeError`, and iteration order is arbitrary.
-- `st.add(x)`, `st.discard(x)` (silent), `st.remove(x)` (==orange:`KeyError`==), `st.pop()` (arbitrary item).
+- A hash table with keys only: ==yellow:`O(1)` average add, remove and `x in st`. ?? Same hash table idea as a dict, but with keys only.==
+- ==pink:`{}` is an empty dict. An empty set is `set()`. ?? `type({})` is `dict`. This is one of the most common beginner bugs with sets.==
+- ==pink:No order and no indexing: ?? Items are placed by hash, so there's no "first" item and no `st[i]`.== `st[0]` is a `TypeError`, and iteration order is arbitrary.
+- `st.add(x)`, `st.discard(x)` (silent), `st.remove(x)` (==orange:`KeyError` ?? `st.remove(x)` and `d[k]` raise `KeyError` when the item or key isn't there.==), `st.pop()` (arbitrary item).
 - Set algebra: `a | b` union, `a & b` intersection, `a - b` difference, `a ^ b` in exactly one, `a <= b` subset.
 - Dedupe: `set(lst)` loses order; `list(dict.fromkeys(lst))` keeps it.
-- ==purple:"Have I seen this before?" (duplicates, cycles, visited nodes in BFS/DFS) is almost always a set.==
-- Items must be hashable; use `frozenset` for a set of sets. ==pink:`{1, True}` has one item.==
+- ==purple:"Have I seen this before?" (duplicates, cycles, visited nodes in BFS/DFS) is almost always a set. ?? Every graph search keeps a `visited` set, so each node is processed once.==
+- Items must be hashable; use `frozenset` for a set of sets. ==pink:`{1, True}` has one item. ?? `True == 1` and `hash(True) == hash(1)`, so the set treats them as the same item. The same goes for `0` and `False`.==
 
 ### `collections.deque`: fast at both ends
 
-- A doubly linked list of blocks: ==yellow:`O(1)` append and pop at BOTH ends, `O(n)` in the middle.==
+- A doubly linked list of blocks: ==yellow:`O(1)` append and pop at BOTH ends, `O(n)` in the middle. ?? A chain of 64-item blocks: the ends are always at hand, but the middle has to be walked to.==
 - `from collections import deque`; `q = deque([start])`.
-- ==green:Queue / BFS:== `q.append(x)` to enqueue, `q.popleft()` to dequeue, `while q:` to loop.
+- ==green:Queue / BFS: ?? The deque is the standard queue: `append` to enqueue, `popleft` to dequeue.== `q.append(x)` to enqueue, `q.popleft()` to dequeue, `while q:` to loop.
 - Stack too: `append` + `pop`. Both ends: `appendleft`, `popleft`.
-- ==purple:`deque(maxlen=k)` keeps only the last k items; a monotonic deque gives sliding window max in `O(n)`.==
+- ==purple:`deque(maxlen=k)` keeps only the last k items; a monotonic deque gives sliding window max in `O(n)`. ?? Both are classic sliding-window tools. The monotonic deque stores indexes in decreasing value order, so its front is always the window's max.==
 - `dq.rotate(k)` shifts right by k; `dq[0]` and `dq[-1]` peek.
-- ==pink:No slicing, and `extendleft` reverses its input.==
+- ==pink:No slicing, and `extendleft` reverses its input. ?? `dq[1:3]` is a `TypeError` (use `itertools.islice`). `extendleft([1, 2])` adds 2 in front of 1.==
 
 ### NumPy `ndarray`: fixed-size, one dtype, maths in bulk
 
-- A block of raw numbers of ONE dtype: ==green:much less memory than a list, and maths runs in C.==
+- A block of raw numbers of ONE dtype: ==green:much less memory than a list, and maths runs in C. ?? There's no Python object per number: 8 bytes per int64 against about 36 for a list item, and loops run as compiled code.==
 - Create: `np.array(lst)`, `np.zeros((r, c), dtype=int)`, `np.arange(n)`, `np.linspace(0, 1, 5)`.
-- ==yellow:Vectorise:== `a * 2`, `a + b`, `a[a > 0]`, `a.sum(axis=0)` instead of Python loops.
-- ==pink:Same symbols, different meaning than lists:== `a + b` adds element-wise (lists join), `a * 2` doubles values (lists repeat), `a == b` gives an array of bools.
-- ==blue:Slices are views:== `b = a[1:4]; b[0] = 99` also changes `a`. Use `.copy()` when you need a separate array.
-- ==pink:`np.append` copies the whole array.== Build a Python list in a loop, then call `np.array` once.
+- ==yellow:Vectorise: ?? Write operations on whole arrays instead of Python loops. It's shorter and much faster.== `a * 2`, `a + b`, `a[a > 0]`, `a.sum(axis=0)` instead of Python loops.
+- ==pink:Same symbols, different meaning than lists: ?? `+`, `*` and `==` work item by item on arrays, but join, repeat and compare-as-a-whole on lists.== `a + b` adds element-wise (lists join), `a * 2` doubles values (lists repeat), `a == b` gives an array of bools.
+- ==blue:Slices are views: ?? Basic slicing shares memory with the original, which is fast but means writes go both ways.== `b = a[1:4]; b[0] = 99` also changes `a`. Use `.copy()` when you need a separate array.
+- ==pink:`np.append` copies the whole array. ?? Arrays can't grow in place. Calling `np.append` in a loop is `O(n²)`.== Build a Python list in a loop, then call `np.array` once.
 - 2-D: `a[r, c]`, `a[:, 0]` (a column), `a.shape`, `a.reshape(r, c)`, `a.T`.
-- ==orange:`if a:` raises `ValueError` for 2+ items.== Use `a.any()` or `a.all()`.
+- ==orange:`if a:` raises `ValueError` for 2+ items. ?? NumPy won't guess whether you mean any or all, so say which.== Use `a.any()` or `a.all()`.
 - Back to Python: `a.tolist()`.
 
 ### `heapq`: always know the smallest
 
-- A min-heap kept inside a normal list: ==yellow:`O(log n)` push and pop, `O(1)` peek at `heap[0]`, `O(n)` heapify.==
+- A min-heap kept inside a normal list: ==yellow:`O(log n)` push and pop, `O(1)` peek at `heap[0]`, `O(n)` heapify. ?? The heap is a binary tree stored in a list. Push and pop fix one root-to-leaf path, which has log n levels.==
 - `heapq.heappush(h, x)`, `heapq.heappop(h)`, `heapq.heapify(lst)`, `h[0]`.
-- ==purple:Max-heap: push `-x` and negate what you pop.==
-- ==purple:Top k: keep a heap of size k, or use `heapq.nlargest(k, items)` in `O(n log k)`.==
-- Priority queue: push `(priority, counter, item)` tuples. ==pink:Without the counter, ties compare the items themselves.==
-- ==pink:Only `heap[0]` is guaranteed; the rest of the list is not sorted.==
+- ==purple:Max-heap: push `-x` and negate what you pop. ?? Python's heapq is min-only, and negation turns largest into smallest.==
+- ==purple:Top k: keep a heap of size k, or use `heapq.nlargest(k, items)` in `O(n log k)`. ?? Better than sorting (`O(n log n)`) when k is much smaller than n.==
+- Priority queue: push `(priority, counter, item)` tuples. ==pink:Without the counter, ties compare the items themselves. ?? If the items aren't comparable (dicts, custom objects), a tie raises `TypeError`. The counter also keeps ties in insertion order.==
+- ==pink:Only `heap[0]` is guaranteed; the rest of the list is not sorted. ?? Printing the heap list shows a partial order. `sorted(heap)` or repeated `heappop` gives the real order.==
 
 ### Picking the right one
 
@@ -1638,5 +1638,5 @@ The short version of everything above: what each structure is, when to reach for
 | Build text from many pieces | `list` + `"".join` | `O(n)` instead of `O(n²)` |
 | Do maths on lots of numbers at once | NumPy array | vectorised in C, compact memory |
 
-> ==yellow:**The two families to remember:**== sequences (`list`, `tuple`, `str`, `deque`, NumPy arrays) are ==green:fast by position== and ==pink:slow to search==; hash tables (`dict`, `set`) are ==green:fast by key or value== and ==pink:have no positions==. Ask "do I need position, or do I need lookup?" and the right structure, and its costs, follow.
+> ==yellow:**The two families to remember:** ?? Nearly every cost in this lesson comes from one of two layouts: a contiguous array (sequences) or a hash table (dict and set).== sequences (`list`, `tuple`, `str`, `deque`, NumPy arrays) are ==green:fast by position ?? Arrays jump straight to index i: `O(1)`.== and ==pink:slow to search ?? Finding a value means checking items one by one: `O(n)`.==; hash tables (`dict`, `set`) are ==green:fast by key or value ?? Hashing jumps almost straight to the item: `O(1)` on average.== and ==pink:have no positions ?? Hash tables place items by hash, so there's no index i, no slicing and (for sets) no order.==. Ask "do I need position, or do I need lookup?" and the right structure, and its costs, follow.
 

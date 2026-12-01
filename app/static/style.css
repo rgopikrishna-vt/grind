@@ -494,3 +494,29 @@ mark.hl-off code { background: none; color: inherit; }
 .lesson-table tr.group-row > td { background: var(--accent-soft); color: var(--text); font-size: .95rem; letter-spacing: .02em; padding-top: 9px; padding-bottom: 9px; border-top: 2px solid var(--accent); }
 .lesson-table tr.group-row > td strong { text-transform: uppercase; letter-spacing: .06em; }
 .lesson-table tr.group-row + tr > td { border-top: 0; }
+/* Clickable highlights: a dotted underline hints there is more; the popover is placed by the
+   lesson page's script, which copies the hidden .hl-tip text into it. */
+mark.hl.has-tip { cursor: pointer; }
+mark.hl.has-tip:hover { background: color-mix(in srgb, var(--c) 45%, transparent); }
+mark.hl.has-tip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+mark.hl.has-tip[aria-expanded="true"] { background: color-mix(in srgb, var(--c) 55%, transparent); }
+mark.hl-off.has-tip:hover, mark.hl-off.has-tip[aria-expanded="true"] { background: var(--border); }
+.tip-pop { --c: var(--neon-yellow); position: absolute; z-index: 50; max-width: min(360px, calc(100vw - 16px)); padding: 10px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-top: 4px solid var(--c); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); font-size: .9rem; line-height: 1.45; font-weight: 400; white-space: normal; }
+.tip-pop.above { border-top: 1px solid var(--border); border-bottom: 4px solid var(--c); }
+.tip-pop.hl-pink { --c: var(--neon-pink); }
+.tip-pop.hl-green { --c: var(--neon-green); }
+.tip-pop.hl-blue { --c: var(--neon-blue); }
+.tip-pop.hl-orange { --c: var(--neon-orange); }
+.tip-pop.hl-purple { --c: var(--neon-purple); }
+.tip-pop.hl-off { --c: var(--muted); }
+.tip-pop code { white-space: normal; }
+:root[data-theme="dark"] .tip-pop { box-shadow: 0 8px 24px rgba(0,0,0,.55); }
+/* Long tables scroll inside their own box (at most one screen tall) so the header row can stay
+   pinned at the top while you scroll down; the first column stays pinned when scrolling sideways. */
+.table-wrap:has(> .lesson-table > tbody > tr:nth-child(12)) { max-height: 85vh; overflow: auto; overscroll-behavior: auto; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 16px; }
+.table-wrap:has(> .lesson-table > tbody > tr:nth-child(12)) > .lesson-table { margin: 0; border: 0; border-radius: 0; }
+.lesson-table > thead th { position: sticky; top: 0; z-index: 2; box-shadow: 0 1px 0 var(--border), 0 3px 6px rgba(0,0,0,.08); }
+.lesson-table > thead th:first-child { z-index: 3; }
+/* The group label stays at the left edge while the table scrolls sideways. */
+.lesson-table tr.group-row > td { position: static; }
+.lesson-table .group-label { position: sticky; left: 12px; display: inline-block; }
