@@ -1230,70 +1230,75 @@ Letters: **n** = items in the container, **k** = items added, removed or touched
 
 ### At a glance: the same operation across every type
 
+Each cell starts with the cost, then lists each way of doing it on its own line. A label such as *literal:* or *from any iterable:* says when to use which. A line starting with *or* is just another way of writing the same thing.
+
+The first row shows what each object actually looks like in memory in CPython, the standard Python. Most of the costs below follow straight from it. Every object starts with the same 16-byte header: a reference count and a pointer to its type. A Python `int` is a full object of its own (28 bytes for small values), so a list of a million ints holds 8 MB of pointers plus about 28 MB of int objects. A NumPy `int64` array holds the same million numbers in 8 MB.
+
 | Operation | `list` | `tuple` | `str` | `dict` | `set` | `deque` | NumPy `ndarray` |
 |---|---|---|---|---|---|---|---|
+| **How CPython stores it** (64-bit) | **Object:** header, `ob_size` (the length), `allocated` (the capacity), pointer to an item array<br>**Item array:** a separate block of 8-byte pointers, one per item. The items live elsewhere as their own objects.<br>==yellow:`len` reads `ob_size`; `lst[i]` is "start + 8 × i"==<br>Spare slots (about 1/8 extra) make `append` `O(1)*` | **One block:** header, `ob_size` (the length), then the item pointers stored inline<br>No capacity field and no spare slots, because it can never grow<br>==yellow:`len` reads `ob_size`; `t[i]` is "start + 8 × i"== | **One block:** header, `length`, cached `hash` (−1 until first used), flags, then the characters inline<br>==yellow:Each character takes 1, 2 or 4 bytes, chosen by the widest character in the string (PEP 393).== Fixed width makes `s[i]` `O(1)`<br>`len` reads `length`; `hash(s)` is computed once, then cached | **Object:** header, `ma_used` (the count), pointer to a keys table<br>**Keys table:** a sparse **index** array (slots, about 1/3 empty) pointing into a dense **entries** array of (hash, key pointer, value pointer) in insertion order<br>==yellow:the dense entries array is why dicts keep insertion order==<br>Grows when 2/3 full; a delete leaves a dummy marker | **Object:** header, `used` (the count), `fill`, `mask`, pointer to a table<br>**Table:** one sparse array of (hash, key pointer) slots, no separate entries array<br>==yellow:no dense array, so no order==<br>Grows when 3/5 full; small sets use a built-in 8-slot table | **Object:** header, `len`, `maxlen`, pointers to the leftmost and rightmost block plus an index into each<br>**Blocks:** a doubly linked chain, each holding 64 item pointers<br>==yellow:both ends are always one step away, so `O(1)`; the middle needs a walk== | **Object:** header, `dtype` (item type and size), `shape`, `strides` (bytes to step in each dimension), flags, `base`, data pointer<br>**Data:** ONE contiguous buffer of raw values, no Python object per item<br>==yellow:a view is a new header pointing into the same buffer with other shape, strides and offset== |
 | **Mutable?** | ✏️ **Mutable** | 🔒 **Immutable** (but a list inside it can still change) | 🔒 **Immutable** | ✏️ **Mutable** (keys must be immutable) | ✏️ **Mutable** (items must be immutable; `frozenset` is the immutable twin) | ✏️ **Mutable** | ✏️ **Mutable** values, fixed size and dtype |
-| **Empty declaration** | `[]` · `list()` `O(1)` | `()` · `tuple()` `O(1)` | `""` · `str()` `O(1)` | `{}` · `dict()` `O(1)` | ==pink:`set()` only: `{}` is an empty dict!== `O(1)` | `deque()` `O(1)` | `np.array([])` · `np.zeros(n)` `O(n)` ==pink:`np.empty(n)` is garbage, not zeros== |
-| **Build from items** | `[1, 2]` · `list(it)` `O(n)` | `(1, 2)` · `tuple(it)` `O(n)` ==pink:one item needs a comma: `(x,)`== | `"ab"` · `"".join(parts)` `O(n)` | `{"a": 1}` · `dict(zip(ks, vs))` `O(n)` | `{1, 2}` · `set(it)` (drops duplicates) `O(n)` | `deque(it)` · `deque(it, maxlen=k)` `O(n)` | `np.array(lst)` · `np.arange(n)` `O(n)` |
-| **Fill with n copies** | `[0] * n` `O(n)` ==pink:`[[0] * m] * n` shares ONE inner list== | `(0,) * n` `O(n)` | `"-" * n` `O(n)` | `dict.fromkeys(ks, 0)` `O(n)` ==pink:a mutable default is shared by every key== | ==off:no duplicates== | `deque([0] * n)` `O(n)` | `np.full(n, 7)` · `np.zeros((r, c))` `O(n)` |
-| **Size** | `len(lst)` `O(1)` | `len(t)` `O(1)` | `len(s)` `O(1)` | `len(d)` `O(1)` | `len(st)` `O(1)` | `len(dq)` `O(1)` | `a.size` · `a.shape` `O(1)` ==blue:`len(a)` counts only rows== |
-| **Add at the end** | `lst.append(x)` `O(1)*` | ==off:immutable== `t + (x,)` new tuple `O(n)` | ==off:immutable== `s + c` new string `O(n)` | `d[k] = v` `O(1)*` (new keys go last) | `st.add(x)` `O(1)*` | `dq.append(x)` `O(1)` | ==pink:`np.append(a, x)` copies the whole array== `O(n)` |
-| **Add many** | `lst.extend(it)` · `lst += it` `O(k)` | `t + other` `O(n+k)` | ==green:`"".join(parts)`== `O(n+k)` | `d.update(other)` · `d \|= other` `O(k)` | `st.update(it)` · `st \|= other` `O(k)` | `dq.extend(it)` `O(k)` | `np.concatenate([a, b])` `O(n+k)` |
-| **Add at the front** | `lst.insert(0, x)` `O(n)` ==pink:shifts every item== | `(x,) + t` `O(n)` | `c + s` `O(n)` | ==off:no positions== | ==off:no positions== | ==green:`dq.appendleft(x)`== `O(1)` | `np.insert(a, 0, x)` `O(n)` |
-| **Add at index i** | `lst.insert(i, x)` `O(n)` | `t[:i] + (x,) + t[i:]` `O(n)` | `s[:i] + c + s[i:]` `O(n)` | ==off:no positions== | ==off:no positions== | `dq.insert(i, x)` `O(n)` | `np.insert(a, i, x)` `O(n)` |
-| **Remove from the end** | `lst.pop()` `O(1)` | `t[:-1]` `O(n)` | `s[:-1]` `O(n)` | `d.popitem()` (last inserted) `O(1)` | `st.pop()` `O(1)` ==pink:removes an ARBITRARY item== | `dq.pop()` `O(1)` | `a[:-1]` `O(1)` ==blue:a view, not a copy== |
-| **Remove from the front** | ==pink:`lst.pop(0)`== `O(n)` | `t[1:]` `O(n)` | `s[1:]` `O(n)` | ==off:use `OrderedDict.popitem(last=False)`== | ==off:no order== | ==green:`dq.popleft()`== `O(1)` | `a[1:]` `O(1)` (view) |
-| **Remove at index i / key k** | `lst.pop(i)` · `del lst[i]` `O(n)` | `t[:i] + t[i+1:]` `O(n)` | `s[:i] + s[i+1:]` `O(n)` | `d.pop(k)` · `del d[k]` `O(1)` ==orange:`KeyError` if missing== | ==off:no index== | `del dq[i]` `O(n)` | `np.delete(a, i)` `O(n)` (copy) |
-| **Remove by value** | `lst.remove(x)` `O(n)` ==pink:first match only== ==orange:`ValueError` if missing== | ==off:immutable== | `s.replace(x, "", 1)` `O(n)` | `{k: v for k, v in d.items() if v != x}` `O(n)` | ==green:`st.discard(x)`== `O(1)` · `st.remove(x)` ==orange:`KeyError`== | `dq.remove(x)` `O(n)` | `a[a != x]` `O(n)` (new array) |
-| **Read item at index / key** | `lst[i]` · `lst[-1]` `O(1)` | `t[i]` `O(1)` | `s[i]` `O(1)` | `d[k]` `O(1)` ==orange:`KeyError`== · ==green:`d.get(k, default)`== | ==off:not subscriptable== | `dq[0]` · `dq[-1]` `O(1)`, middle `O(n)` | `a[i]` · `a[r, c]` `O(1)` |
-| **Overwrite an item** | `lst[i] = x` `O(1)` | ==off:immutable== ==orange:`TypeError`== | ==off:immutable== ==orange:`TypeError`== | `d[k] = v` `O(1)` | ==off:remove, then add== | `dq[i] = x` `O(1)` at ends, `O(n)` middle | `a[i] = x` `O(1)` ==pink:cast to the dtype: 3.9 becomes 3 in an int array== |
-| **Membership `x in …`** | `O(n)` | `O(n)` | `O(n)` (substring search) | ==green:`k in d`== `O(1)` ==pink:`v in d.values()` is `O(n)`== | ==green:`x in st`== `O(1)` | `O(n)` | `O(n)` · `(a == x).any()` |
-| **Find position of x** | `lst.index(x)` `O(n)` ==orange:`ValueError`== | `t.index(x)` `O(n)` | ==green:`s.find(x)` returns -1== · `s.index(x)` raises `O(n)` | ==off:the key IS the position== | ==off:no positions== | `dq.index(x)` `O(n)` | `np.where(a == x)[0]` `O(n)` |
-| **Count occurrences** | `lst.count(x)` `O(n)` | `t.count(x)` `O(n)` | `s.count(sub)` `O(n)` ==pink:non-overlapping== | ==off:keys are unique== · `Counter(it)` `O(n)` | ==off:items are unique== | `dq.count(x)` `O(n)` | `np.count_nonzero(a == x)` `O(n)` |
-| **Slice `[i:j]`** | `lst[i:j]` `O(k)` (copy) | `t[i:j]` `O(k)` | `s[i:j]` `O(k)` | ==off:no slicing== | ==off:no slicing== | ==off:`TypeError`== `islice(dq, i, j)` `O(j)` | ==blue:`a[i:j]` is a VIEW== `O(1)` ==pink:writing to it changes `a`== |
-| **Iterate** | `for x in lst` `O(n)` | `for x in t` `O(n)` | `for ch in s` `O(n)` | `for k, v in d.items()` `O(n)` ==orange:add/remove keys while looping: `RuntimeError`== | `for x in st` `O(n)` (any order) | `for x in dq` `O(n)` | `O(n)` ==pink:Python loops are slow: vectorise== |
-| **Sort** | `lst.sort()` ==pink:returns `None`== · `sorted(lst)` `O(n log n)` | `sorted(t)` (gives a list) `O(n log n)` | `"".join(sorted(s))` `O(n log n)` | `sorted(d)` (keys) · `sorted(d, key=d.get)` `O(n log n)` | `sorted(st)` (gives a list) `O(n log n)` | `sorted(dq)` ==off:no `.sort()`== `O(n log n)` | `np.sort(a)` · `a.sort()` `O(n log n)` |
-| **Reverse** | `lst.reverse()` · `lst[::-1]` `O(n)` | `t[::-1]` `O(n)` | `s[::-1]` `O(n)` | `reversed(d)` (3.8+) `O(1)` to start | ==off:no order== | `dq.reverse()` `O(n)` · `dq.rotate(k)` `O(k)` | `a[::-1]` `O(1)` (view) |
-| **min / max / sum** | `min(lst)` `O(n)` | `min(t)` `O(n)` | `max(s)` (by code point) `O(n)` | `max(d, key=d.get)` (key of biggest value) `O(n)` | `min(st)` `O(n)` | `min(dq)` `O(n)` | `a.min()` · `a.sum()` `O(n)` ==green:runs in C, far faster than a Python loop== |
-| **Copy** | `lst.copy()` · `lst[:]` `O(n)` ==pink:shallow: inner lists are shared== | ==off:not needed (immutable)== | ==off:not needed (immutable)== | `d.copy()` · `dict(d)` `O(n)` (shallow) | `st.copy()` `O(n)` | `dq.copy()` `O(n)` | `a.copy()` `O(n)` ==pink:`a[:]` is a view, NOT a copy== |
-| **Combine two** | `a + b` `O(n+m)` | `a + b` `O(n+m)` | `a + b` `O(n+m)` ==pink:`+=` in a loop is `O(n²)`== | `a \| b` (3.9+) · `{**a, **b}` `O(n+m)`, right side wins | `a \| b` `O(n+m)` · `a & b` `O(min(n,m))` · `a - b` `O(n)` | `dq.extend(other)` `O(m)` | ==pink:`a + b` ADDS element-wise== · `np.concatenate` `O(n+m)` |
-| **Equality `a == b`** | `O(n)`, order matters | `O(n)` | `O(n)` | `O(n)`, order ignored | `O(n)`, order ignored | `O(n)` | ==pink:gives an array of bools== · `np.array_equal(a, b)` `O(n)` |
-| **Clear** | `lst.clear()` `O(n)` | ==off:immutable== | ==off:immutable== | `d.clear()` `O(n)` | `st.clear()` `O(n)` | `dq.clear()` `O(n)` | `a[:] = 0` `O(n)` (size is fixed) |
-| **Mutable?** | yes | ==yellow:no== (but a list inside can change) | ==yellow:no== | yes | yes (`frozenset` is not) | yes | values yes, ==pink:size no== |
-| **Ordered / indexable?** | yes / yes | yes / yes | yes / yes | ==blue:insertion order (3.7+)== / by key only | ==pink:no / no== | yes / ends fast, middle slow | yes / yes, multi-dim `a[r, c]` |
-| **Duplicates?** | yes | yes | yes | keys unique, values can repeat | ==yellow:no== | yes | yes |
-| **Hashable (dict key / set item)?** | ==orange:no== | ==green:yes, if every item is== | yes | ==orange:no== | ==orange:no== (`frozenset` yes) | ==orange:no== | ==orange:no== |
-| **Item types** | anything, mixed | anything, mixed | characters only | keys hashable, values anything | hashable only | anything, mixed | ==blue:ONE dtype for all items== |
-| **Memory per item** | pointer + spare capacity | pointer, no spare capacity | 1–4 bytes per char | ==pink:largest== (hash table with empty slots) | large (hash table) | pointer, in 64-item blocks | ==green:smallest: raw values (8 bytes per int64)== |
+| **Empty declaration** | `O(1)`<br>`[]`<br>or `list()` | `O(1)`<br>`()`<br>or `tuple()` | `O(1)`<br>`""`<br>or `str()` | `O(1)`<br>`{}`<br>or `dict()` | `O(1)`<br>`set()`<br>==pink:not `{}`: that is an empty dict!== | `O(1)`<br>`deque()` | `O(n)`<br>`np.zeros(n)`<br>or `np.array([])`<br>==pink:`np.empty(n)` is garbage, not zeros== |
+| **Create with items** | `O(n)`<br>literal: `[1, 2]`<br>from any iterable: `list(it)` | `O(n)`<br>literal: `(1, 2)`<br>from any iterable: `tuple(it)`<br>==pink:one item needs a comma: `(x,)`== | `O(n)`<br>literal: `"ab"`<br>from pieces: `"".join(parts)` | `O(n)`<br>literal: `{"a": 1}`<br>from two lists: `dict(zip(keys, vals))` | `O(n)`<br>literal: `{1, 2}`<br>from any iterable: `set(it)` (drops duplicates) | `O(n)`<br>from any iterable: `deque(it)`<br>capped at k items: `deque(it, maxlen=k)` | `O(n)`<br>from a list: `np.array(lst)`<br>0 to n-1: `np.arange(n)` |
+| **Fill with n copies** | `O(n)`<br>`[0] * n`<br>==pink:`[[0] * m] * n` shares ONE inner list== | `O(n)`<br>`(0,) * n` | `O(n)`<br>`"-" * n` | `O(n)`<br>`dict.fromkeys(keys, 0)`<br>==pink:a mutable default is shared by every key== | ==off:no duplicates== | `O(n)`<br>`deque([0] * n)` | `O(n)`<br>`np.full(n, 7)`<br>2-D: `np.zeros((r, c))` |
+| **Size** | `O(1)`<br>`len(lst)` | `O(1)`<br>`len(t)` | `O(1)`<br>`len(s)` | `O(1)`<br>`len(d)` | `O(1)`<br>`len(st)` | `O(1)`<br>`len(dq)` | `O(1)`<br>total items: `a.size`<br>dimensions: `a.shape`<br>==blue:`len(a)` counts only rows== |
+| **Add at the end** | `O(1)*`<br>`lst.append(x)` | ==off:immutable==<br>`O(n)` new tuple: `t + (x,)` | ==off:immutable==<br>`O(n)` new string: `s + c` | `O(1)*`<br>`d[k] = v`<br>(new keys go last in order) | `O(1)*`<br>`st.add(x)` | `O(1)`<br>`dq.append(x)` | `O(n)`<br>`np.append(a, x)`<br>==pink:copies the whole array== |
+| **Add many** | `O(k)`<br>`lst.extend(it)`<br>or `lst += it` | `O(n+k)`<br>new tuple: `t + other` | `O(n+k)`<br>==green:`"".join(parts)`== | `O(k)`<br>`d.update(other)`<br>or `d \|= other` | `O(k)`<br>`st.update(it)`<br>or `st \|= other` | `O(k)`<br>`dq.extend(it)` | `O(n+k)`<br>`np.concatenate([a, b])` |
+| **Add at the front** | `O(n)`<br>`lst.insert(0, x)`<br>==pink:shifts every item== | `O(n)`<br>new tuple: `(x,) + t` | `O(n)`<br>new string: `c + s` | ==off:no positions== | ==off:no positions== | `O(1)`<br>==green:`dq.appendleft(x)`== | `O(n)`<br>`np.insert(a, 0, x)` |
+| **Add at index i** | `O(n)`<br>`lst.insert(i, x)` | `O(n)`<br>new tuple: `t[:i] + (x,) + t[i:]` | `O(n)`<br>new string: `s[:i] + c + s[i:]` | ==off:no positions== | ==off:no positions== | `O(n)`<br>`dq.insert(i, x)` | `O(n)`<br>`np.insert(a, i, x)` |
+| **Remove from the end** | `O(1)`<br>`lst.pop()` | `O(n)`<br>new tuple: `t[:-1]` | `O(n)`<br>new string: `s[:-1]` | `O(1)`<br>last inserted: `d.popitem()` | `O(1)`<br>`st.pop()`<br>==pink:removes an ARBITRARY item== | `O(1)`<br>`dq.pop()` | `O(1)`<br>`a[:-1]`<br>==blue:a view, not a copy== |
+| **Remove from the front** | `O(n)`<br>==pink:`lst.pop(0)` shifts every item== | `O(n)`<br>new tuple: `t[1:]` | `O(n)`<br>new string: `s[1:]` | ==off:no front==<br>`O(1)` with `OrderedDict`: `od.popitem(last=False)` | ==off:no order== | `O(1)`<br>==green:`dq.popleft()`== | `O(1)`<br>`a[1:]` (a view) |
+| **Remove at index i / key k** | `O(n)`<br>`lst.pop(i)`<br>or `del lst[i]` | `O(n)`<br>new tuple: `t[:i] + t[i+1:]` | `O(n)`<br>new string: `s[:i] + s[i+1:]` | `O(1)`<br>by key: `d.pop(k)`<br>or `del d[k]`<br>==orange:`KeyError` if missing== | ==off:no index== | `O(n)`<br>`del dq[i]` | `O(n)`<br>new array: `np.delete(a, i)` |
+| **Remove by value** | `O(n)`<br>`lst.remove(x)`<br>==pink:first match only==<br>==orange:`ValueError` if missing== | ==off:immutable== | `O(n)`<br>first match: `s.replace(x, "", 1)` | `O(n)`<br>rebuild: `{k: v for k, v in d.items() if v != x}` | `O(1)`<br>no error: ==green:`st.discard(x)`==<br>errors if missing: `st.remove(x)` ==orange:`KeyError`== | `O(n)`<br>`dq.remove(x)` | `O(n)`<br>new array: `a[a != x]` |
+| **Read item at index / key** | `O(1)`<br>`lst[i]`<br>last item: `lst[-1]` | `O(1)`<br>`t[i]` | `O(1)`<br>`s[i]` | `O(1)`<br>`d[k]` ==orange:`KeyError` if missing==<br>safe: ==green:`d.get(k, default)`== | ==off:not subscriptable== | `O(1)` at the ends: `dq[0]`, `dq[-1]`<br>`O(n)` in the middle: `dq[i]` | `O(1)`<br>`a[i]`<br>2-D: `a[r, c]` |
+| **Overwrite an item** | `O(1)`<br>`lst[i] = x` | ==off:immutable==<br>==orange:`TypeError`== | ==off:immutable==<br>==orange:`TypeError`== | `O(1)`<br>`d[k] = v` | ==off:remove, then add== | `O(1)` at the ends, `O(n)` in the middle<br>`dq[i] = x` | `O(1)`<br>`a[i] = x`<br>==pink:cast to the dtype: 3.9 becomes 3 in an int array== |
+| **Membership** | `O(n)`<br>`x in lst` | `O(n)`<br>`x in t` | `O(n)`<br>substring: `sub in s` | `O(1)`<br>==green:`k in d`== (keys only)<br>==pink:`v in d.values()` is `O(n)`== | `O(1)`<br>==green:`x in st`== | `O(n)`<br>`x in dq` | `O(n)`<br>`x in a`<br>or `(a == x).any()` |
+| **Find position of x** | `O(n)`<br>`lst.index(x)`<br>==orange:`ValueError` if missing== | `O(n)`<br>`t.index(x)` | `O(n)`<br>==green:`s.find(x)` gives -1 if missing==<br>`s.index(x)` raises instead | ==off:the key IS the position== | ==off:no positions== | `O(n)`<br>`dq.index(x)` | `O(n)`<br>all positions: `np.where(a == x)[0]` |
+| **Count occurrences** | `O(n)`<br>`lst.count(x)` | `O(n)`<br>`t.count(x)` | `O(n)`<br>`s.count(sub)`<br>==pink:non-overlapping== | ==off:keys are unique==<br>`O(n)` to count anything: `Counter(it)` | ==off:items are unique== | `O(n)`<br>`dq.count(x)` | `O(n)`<br>`np.count_nonzero(a == x)` |
+| **Slice `[i:j]`** | `O(k)`<br>a copy: `lst[i:j]` | `O(k)`<br>`t[i:j]` | `O(k)`<br>`s[i:j]` | ==off:no slicing== | ==off:no slicing== | ==off:`dq[i:j]` is a `TypeError`==<br>`O(j)`: `islice(dq, i, j)` | `O(1)`<br>==blue:`a[i:j]` is a VIEW==<br>==pink:writing to it changes `a`== |
+| **Iterate** | `O(n)`<br>`for x in lst` | `O(n)`<br>`for x in t` | `O(n)`<br>`for ch in s` | `O(n)`<br>`for k, v in d.items()`<br>==orange:adding/removing keys while looping: `RuntimeError`== | `O(n)`<br>`for x in st` (any order) | `O(n)`<br>`for x in dq` | `O(n)`<br>`for x in a`<br>==pink:Python loops are slow: vectorise== |
+| **Sort** | `O(n log n)`<br>in place: `lst.sort()` ==pink:returns `None`==<br>new list: `sorted(lst)` | `O(n log n)`<br>gives a list: `sorted(t)` | `O(n log n)`<br>`"".join(sorted(s))` | `O(n log n)`<br>keys: `sorted(d)`<br>keys by value: `sorted(d, key=d.get)` | `O(n log n)`<br>gives a list: `sorted(st)` | `O(n log n)`<br>gives a list: `sorted(dq)`<br>==off:no `.sort()`== | `O(n log n)`<br>new array: `np.sort(a)`<br>in place: `a.sort()` |
+| **Reverse** | `O(n)`<br>in place: `lst.reverse()`<br>new list: `lst[::-1]` | `O(n)`<br>`t[::-1]` | `O(n)`<br>`s[::-1]` | `O(1)` to start<br>`reversed(d)` (3.8+) | ==off:no order== | `O(n)`<br>`dq.reverse()`<br>`O(k)` rotate: `dq.rotate(k)` | `O(1)`<br>`a[::-1]` (a view) |
+| **min / max / sum** | `O(n)`<br>`min(lst)`, `max(lst)`, `sum(lst)` | `O(n)`<br>`min(t)` | `O(n)`<br>`max(s)` (by code point) | `O(n)`<br>key with the biggest value: `max(d, key=d.get)` | `O(n)`<br>`min(st)` | `O(n)`<br>`min(dq)` | `O(n)`<br>`a.min()`, `a.sum()`<br>==green:runs in C, far faster than a Python loop== |
+| **Copy** | `O(n)`<br>`lst.copy()`<br>or `lst[:]`<br>==pink:shallow: inner lists are shared== | ==off:not needed (immutable)== | ==off:not needed (immutable)== | `O(n)`<br>`d.copy()`<br>or `dict(d)` (shallow) | `O(n)`<br>`st.copy()` | `O(n)`<br>`dq.copy()` | `O(n)`<br>`a.copy()`<br>==pink:`a[:]` is a view, NOT a copy== |
+| **Combine two** | `O(n+m)`<br>`a + b` | `O(n+m)`<br>`a + b` | `O(n+m)`<br>`a + b`<br>==pink:`+=` in a loop is `O(n²)`== | `O(n+m)`<br>`a \| b` (3.9+)<br>or `{**a, **b}`<br>(right side wins) | union `O(n+m)`: `a \| b`<br>intersection `O(min(n,m))`: `a & b`<br>difference `O(n)`: `a - b` | `O(m)`<br>`dq.extend(other)` | `O(n+m)`<br>`np.concatenate([a, b])`<br>==pink:`a + b` ADDS element-wise== |
+| **Equality** | `O(n)`<br>`a == b`, order matters | `O(n)`<br>`a == b` | `O(n)`<br>`a == b` | `O(n)`<br>`a == b`, order ignored | `O(n)`<br>`a == b`, order ignored | `O(n)`<br>`a == b` | `O(n)`<br>same values: `np.array_equal(a, b)`<br>==pink:`a == b` gives an array of bools== |
+| **Clear** | `O(n)`<br>`lst.clear()` | ==off:immutable== | ==off:immutable== | `O(n)`<br>`d.clear()` | `O(n)`<br>`st.clear()` | `O(n)`<br>`dq.clear()` | `O(n)`<br>zero it: `a[:] = 0` (size is fixed) |
+| **Keeps order?** | yes | yes | yes | ==blue:yes, insertion order (3.7+)== | ==pink:no== | yes | yes |
+| **Index by position?** | yes | yes | yes | ==off:no: `d[0]` means the key 0== | ==off:no== | yes, but only the ends are fast | yes, also 2-D: `a[r, c]` |
+| **Duplicates?** | yes | yes | yes | keys: no<br>values: yes | ==yellow:no== | yes | yes |
+| **Hashable (dict key / set item)?** | ==orange:no== | ==green:yes, if every item is== | yes | ==orange:no== | ==orange:no==<br>(`frozenset`: yes) | ==orange:no== | ==orange:no== |
+| **Item types** | anything, mixed | anything, mixed | characters only | keys: hashable only<br>values: anything | hashable only | anything, mixed | ==blue:ONE dtype for all items== |
+| **Memory per item** | a pointer, plus spare capacity | a pointer, no spare capacity | 1 to 4 bytes per character | ==pink:largest== (a hash table with empty slots) | large (a hash table) | a pointer, in blocks of 64 | ==green:smallest: raw values, 8 bytes per int64== |
 
 ### ✏️ `list` (mutable), operation by operation
 
 | Operation | Code | Time | Space | Notes |
 |---|---|---|---|---|
-| Empty | `lst = []` · `list()` | `O(1)` | `O(1)` | `[]` is the idiomatic one |
-| Build from iterable | `list(range(5))` · `[x * 2 for x in it]` | `O(n)` | `O(n)` | comprehension = section 17 |
+| Empty | `lst = []`<br>`list()` | `O(1)` | `O(1)` | `[]` is the idiomatic one |
+| Build from iterable | `list(range(5))`<br>`[x * 2 for x in it]` | `O(n)` | `O(n)` | comprehension = section 17 |
 | Length | `len(lst)` | `O(1)` | `O(1)` | stored on the object, never recounted |
-| Read / write by index | `lst[i]` · `lst[i] = x` · `lst[-1]` | `O(1)` | `O(1)` | ==orange:`IndexError` if out of range== |
+| Read / write by index | `lst[i]`<br>`lst[i] = x`<br>`lst[-1]` | `O(1)` | `O(1)` | ==orange:`IndexError` if out of range== |
 | Append | `lst.append(x)` | `O(1)*` | `O(1)*` | spare capacity is reserved, so only an occasional `O(n)` resize |
-| Extend | `lst.extend(it)` · `lst += it` | `O(k)` | `O(k)` | ==pink:`lst.append([1, 2])` adds ONE item (a list), `extend` adds two== |
+| Extend | `lst.extend(it)`<br>`lst += it` | `O(k)` | `O(k)` | ==pink:`lst.append([1, 2])` adds ONE item (a list), `extend` adds two== |
 | Insert at index | `lst.insert(i, x)` | `O(n)` | `O(1)` | shifts everything after `i`; an index past the end just appends |
 | Pop last | `lst.pop()` | `O(1)` | `O(1)` | ==green:`append` + `pop()` make a perfect stack== ==orange:`IndexError` on empty== |
-| Pop / delete at index | `lst.pop(i)` · `del lst[i]` | `O(n)` | `O(1)` | ==pink:`pop(0)` is the worst case: use a `deque` for queues== |
+| Pop / delete at index | `lst.pop(i)`<br>`del lst[i]` | `O(n)` | `O(1)` | ==pink:`pop(0)` is the worst case: use a `deque` for queues== |
 | Remove by value | `lst.remove(x)` | `O(n)` | `O(1)` | first match only ==orange:`ValueError` if missing== |
 | Membership | `x in lst` | `O(n)` | `O(1)` | ==purple:inside a loop this is `O(n²)`: convert to a `set` first== |
 | Find index | `lst.index(x)` | `O(n)` | `O(1)` | ==orange:`ValueError` if missing== (no `find` on lists) |
 | Count | `lst.count(x)` | `O(n)` | `O(1)` | |
-| Slice | `lst[i:j]` · `lst[::2]` | `O(k)` | `O(k)` | a copy; ==yellow:slices never raise `IndexError`== |
+| Slice | `lst[i:j]`<br>`lst[::2]` | `O(k)` | `O(k)` | a copy; ==yellow:slices never raise `IndexError`== |
 | Replace a slice | `lst[i:j] = other` | `O(n+k)` | `O(k)` | can grow or shrink the list |
 | Delete a slice | `del lst[i:j]` | `O(n)` | `O(1)` | |
 | Concatenate | `a + b` | `O(n+m)` | `O(n+m)` | a new list; `a += b` extends `a` in place |
 | Repeat | `[0] * n` | `O(n)` | `O(n)` | ==pink:`[[0] * m] * n` repeats one inner list n times: use `[[0] * m for _ in range(n)]`== |
-| Iterate | `for x in lst` · `for i, x in enumerate(lst)` | `O(n)` | `O(1)` | |
-| Sort in place | `lst.sort(key=len, reverse=True)` | `O(n log n)` | `O(n)` | ==pink:returns `None`, so `lst = lst.sort()` loses the list== · stable (Timsort), needs up to n/2 temporary slots |
+| Iterate | `for x in lst`<br>`for i, x in enumerate(lst)` | `O(n)` | `O(1)` | |
+| Sort in place | `lst.sort(key=len, reverse=True)` | `O(n log n)` | `O(n)` | ==pink:returns `None`, so `lst = lst.sort()` loses the list==<br>stable (Timsort), needs up to n/2 temporary slots |
 | Sorted copy | `sorted(lst)` | `O(n log n)` | `O(n)` | works on any iterable, always returns a list |
-| Reverse | `lst.reverse()` · `lst[::-1]` | `O(n)` | `O(1)` · `O(n)` | in place vs. new list; `reversed(lst)` is a lazy iterator |
-| min / max / sum | `min(lst)` · `max(lst, key=f)` · `sum(lst)` | `O(n)` | `O(1)` | ==orange:`min([])` raises `ValueError`== · ==green:`min(lst, default=0)`== |
-| Copy | `lst.copy()` · `lst[:]` · `list(lst)` | `O(n)` | `O(n)` | ==pink:`b = lst` copies nothing (section 30)== · `copy.deepcopy` for nested |
+| Reverse | `lst.reverse()`<br>`lst[::-1]` | `O(n)` | `O(1)`<br>`O(n)` | in place vs. new list; `reversed(lst)` is a lazy iterator |
+| min / max / sum | `min(lst)`<br>`max(lst, key=f)`<br>`sum(lst)` | `O(n)` | `O(1)` | ==orange:`min([])` raises `ValueError`==<br>==green:`min(lst, default=0)`== |
+| Copy | `lst.copy()`<br>`lst[:]`<br>`list(lst)` | `O(n)` | `O(n)` | ==pink:`b = lst` copies nothing (section 30)==<br>`copy.deepcopy` for nested |
 | Clear | `lst.clear()` | `O(n)` | `O(1)` | |
 | Equality | `a == b` | `O(n)` | `O(1)` | item by item, in order |
 
@@ -1301,77 +1306,77 @@ Letters: **n** = items in the container, **k** = items added, removed or touched
 
 | Operation | Code | Time | Space | Notes |
 |---|---|---|---|---|
-| Empty | `t = ()` · `tuple()` | `O(1)` | `O(1)` | |
-| One item | `t = (x,)` · `t = x,` | `O(1)` | `O(1)` | ==pink:`(x)` is just `x` in brackets: the comma makes the tuple== |
-| Pack / unpack | `t = 1, 2` · `a, b = t` · `first, *rest = t` | `O(n)` | `O(n)` | ==purple:`a, b = b, a` swaps without a temp== |
+| Empty | `t = ()`<br>`tuple()` | `O(1)` | `O(1)` | |
+| One item | `t = (x,)`<br>`t = x,` | `O(1)` | `O(1)` | ==pink:`(x)` is just `x` in brackets: the comma makes the tuple== |
+| Pack / unpack | `t = 1, 2`<br>`a, b = t`<br>`first, *rest = t` | `O(n)` | `O(n)` | ==purple:`a, b = b, a` swaps without a temp== |
 | Length | `len(t)` | `O(1)` | `O(1)` | |
 | Index | `t[i]` | `O(1)` | `O(1)` | ==orange:`IndexError` if out of range== |
 | Membership | `x in t` | `O(n)` | `O(1)` | |
-| Find / count | `t.index(x)` · `t.count(x)` | `O(n)` | `O(1)` | the only two methods a tuple has |
+| Find / count | `t.index(x)`<br>`t.count(x)` | `O(n)` | `O(1)` | the only two methods a tuple has |
 | Slice | `t[i:j]` | `O(k)` | `O(k)` | |
 | "Add" an item | `t + (x,)` | `O(n)` | `O(n)` | builds a whole new tuple: the only way to "add" |
 | Iterate | `for x in t` | `O(n)` | `O(1)` | |
-| Sort | `sorted(t)` · `tuple(sorted(t))` | `O(n log n)` | `O(n)` | `sorted` returns a list |
-| Hash | `hash(t)` · `{(r, c): v}` | `O(n)` | `O(1)` | ==yellow:hashable only if every item is: `(1, [2])` raises `TypeError`== |
-| Change an item | `t[0] = x` · `t.append(x)` | ==off:not allowed== | | ==orange:`TypeError` / `AttributeError`== |
-| A list inside a tuple | `t = ([1], 2)` · `t[0].append(3)` | `O(1)*` | `O(1)*` | ==pink:works! The tuple can't change, the list inside it can== |
+| Sort | `sorted(t)`<br>`tuple(sorted(t))` | `O(n log n)` | `O(n)` | `sorted` returns a list |
+| Hash | `hash(t)`<br>`{(r, c): v}` | `O(n)` | `O(1)` | ==yellow:hashable only if every item is: `(1, [2])` raises `TypeError`== |
+| Change an item | `t[0] = x`<br>`t.append(x)` | ==off:not allowed== | | ==orange:`TypeError` / `AttributeError`== |
+| A list inside a tuple | `t = ([1], 2)`<br>`t[0].append(3)` | `O(1)*` | `O(1)*` | ==pink:works! The tuple can't change, the list inside it can== |
 | Compare | `(1, 5) < (2, 0)` | `O(n)` | `O(1)` | ==purple:item by item, left to right: sort by several keys with `key=lambda p: (p.age, p.name)`== |
 
 ### 🔒 `str` (immutable), operation by operation
 
 | Operation | Code | Time | Space | Notes |
 |---|---|---|---|---|
-| Empty | `s = ""` · `str()` | `O(1)` | `O(1)` | |
+| Empty | `s = ""`<br>`str()` | `O(1)` | `O(1)` | |
 | Length | `len(s)` | `O(1)` | `O(1)` | |
 | Index | `s[i]` | `O(1)` | `O(1)` | gives a 1-character string; Python has no separate char type |
-| Slice | `s[i:j]` · `s[::-1]` | `O(k)` | `O(k)` | `s[::-1]` reverses |
+| Slice | `s[i:j]`<br>`s[::-1]` | `O(k)` | `O(k)` | `s[::-1]` reverses |
 | Concatenate | `a + b` | `O(n+m)` | `O(n+m)` | ==yellow:strings are immutable: every change builds a new string== |
 | Build in a loop with `+=` | `for w in words: s += w` | `O(n²)` | `O(n)` | ==pink:re-copies everything each time (section 14)== |
-| Join | `"".join(parts)` · `", ".join(map(str, nums))` | `O(n)` | `O(n)` | ==green:the fix for `+=`== ==orange:every part must already be a `str`== |
+| Join | `"".join(parts)`<br>`", ".join(map(str, nums))` | `O(n)` | `O(n)` | ==green:the fix for `+=`== ==orange:every part must already be a `str`== |
 | Repeat | `"ab" * k` | `O(k)` | `O(k)` | k = length of the result |
 | Substring test | `sub in s` | `O(n)` | `O(1)` | roughly `O(n + m)` for an m-long `sub` in modern CPython |
-| Find | `s.find(sub)` · `s.rfind(sub)` · `s.index(sub)` | `O(n)` | `O(1)` | ==green:`find` returns -1== · ==orange:`index` raises `ValueError`== |
+| Find | `s.find(sub)`<br>`s.rfind(sub)`<br>`s.index(sub)` | `O(n)` | `O(1)` | ==green:`find` returns -1==<br>==orange:`index` raises `ValueError`== |
 | Count | `s.count(sub)` | `O(n)` | `O(1)` | ==pink:non-overlapping: `"aaa".count("aa")` is 1== |
 | Replace | `s = s.replace(a, b)` | `O(n)` | `O(n)` | ==pink:`s.replace(a, b)` on its own changes nothing: assign the result== |
-| Split | `s.split()` · `s.split(",")` | `O(n)` | `O(n)` | ==pink:`split()` drops empty pieces, `split(" ")` keeps them== |
-| Strip / case | `s.strip()` · `s.lower()` · `s.upper()` | `O(n)` | `O(n)` | each returns a new string |
-| Prefix / suffix | `s.startswith(p)` · `s.endswith(("a", "b"))` | `O(k)` | `O(1)` | k = prefix length; accepts a tuple of options |
-| Character tests | `s.isdigit()` · `s.isalpha()` · `s.isalnum()` | `O(n)` | `O(1)` | ==pink:all are `False` for the empty string== |
-| Change one character | `s[:i] + c + s[i+1:]` | `O(n)` | `O(n)` | ==orange:`s[i] = c` raises `TypeError`== · many edits: `list(s)`, edit, `"".join` |
+| Split | `s.split()`<br>`s.split(",")` | `O(n)` | `O(n)` | ==pink:`split()` drops empty pieces, `split(" ")` keeps them== |
+| Strip / case | `s.strip()`<br>`s.lower()`<br>`s.upper()` | `O(n)` | `O(n)` | each returns a new string |
+| Prefix / suffix | `s.startswith(p)`<br>`s.endswith(("a", "b"))` | `O(k)` | `O(1)` | k = prefix length; accepts a tuple of options |
+| Character tests | `s.isdigit()`<br>`s.isalpha()`<br>`s.isalnum()` | `O(n)` | `O(1)` | ==pink:all are `False` for the empty string== |
+| Change one character | `s[:i] + c + s[i+1:]` | `O(n)` | `O(n)` | ==orange:`s[i] = c` raises `TypeError`==<br>many edits: `list(s)`, edit, `"".join` |
 | Sort characters | `"".join(sorted(s))` | `O(n log n)` | `O(n)` | ==purple:anagram check: `sorted(a) == sorted(b)` or `Counter(a) == Counter(b)`== |
-| Compare | `a == b` · `a < b` | `O(n)` | `O(1)` | lexicographic, by code point ==pink:`"Z" < "a"`: uppercase sorts first== |
-| Char ↔ code | `ord("a")` · `chr(97)` | `O(1)` | `O(1)` | ==purple:`ord(c) - ord("a")` maps a–z to 0–25== |
-| Number ↔ string | `int("42")` · `str(42)` · `f"{x:.2f}"` | `O(n)` | `O(n)` | n = number of digits ==orange:`int("4.2")` raises `ValueError`== |
+| Compare | `a == b`<br>`a < b` | `O(n)` | `O(1)` | lexicographic, by code point ==pink:`"Z" < "a"`: uppercase sorts first== |
+| Char ↔ code | `ord("a")`<br>`chr(97)` | `O(1)` | `O(1)` | ==purple:`ord(c) - ord("a")` maps a–z to 0–25== |
+| Number ↔ string | `int("42")`<br>`str(42)`<br>`f"{x:.2f}"` | `O(n)` | `O(n)` | n = number of digits ==orange:`int("4.2")` raises `ValueError`== |
 | Hash | `hash(s)` | `O(n)` | `O(1)` | computed once, then cached on the string |
 
 ### ✏️ `dict` (mutable), operation by operation
 
 | Operation | Code | Time | Space | Notes |
 |---|---|---|---|---|
-| Empty | `d = {}` · `dict()` | `O(1)` | `O(1)` | |
-| Build | `dict(zip(keys, vals))` · `{k: v for k, v in pairs}` | `O(n)` | `O(n)` | |
+| Empty | `d = {}`<br>`dict()` | `O(1)` | `O(1)` | |
+| Build | `dict(zip(keys, vals))`<br>`{k: v for k, v in pairs}` | `O(n)` | `O(n)` | |
 | Read | `d[k]` | `O(1)` | `O(1)` | ==orange:`KeyError` if missing== |
-| Safe read | `d.get(k)` · `d.get(k, 0)` | `O(1)` | `O(1)` | ==green:returns `None` (or your default) instead of raising== |
+| Safe read | `d.get(k)`<br>`d.get(k, 0)` | `O(1)` | `O(1)` | ==green:returns `None` (or your default) instead of raising== |
 | Insert / update | `d[k] = v` | `O(1)*` | `O(1)*` | the table grows when about 2/3 full |
 | Insert if missing | `d.setdefault(k, []).append(x)` | `O(1)*` | `O(1)*` | returns the existing value if `k` is already there |
 | Count with get | `d[x] = d.get(x, 0) + 1` | `O(1)*` | `O(1)*` | ==purple:the classic frequency count== |
-| Delete | `del d[k]` · `d.pop(k)` · `d.pop(k, None)` | `O(1)` | `O(1)` | ==green:`pop(k, None)` never raises== |
+| Delete | `del d[k]`<br>`d.pop(k)`<br>`d.pop(k, None)` | `O(1)` | `O(1)` | ==green:`pop(k, None)` never raises== |
 | Pop last inserted | `d.popitem()` | `O(1)` | `O(1)` | LIFO order (3.7+) ==orange:`KeyError` on empty== |
 | Membership | `k in d` | `O(1)` | `O(1)` | ==yellow:checks KEYS only== |
 | Search values | `v in d.values()` | `O(n)` | `O(1)` | ==pink:a linear scan: keep a second dict if you need it often== |
 | Length | `len(d)` | `O(1)` | `O(1)` | |
-| Iterate | `for k in d` · `for k, v in d.items()` · `d.values()` | `O(n)` | `O(1)` | ==orange:adding or removing keys while looping raises `RuntimeError`: loop over `list(d)`== |
-| Views | `d.keys()` · `d.values()` · `d.items()` | `O(1)` | `O(1)` | live views, not copies; `list(d)` takes a snapshot in `O(n)` |
-| Merge | `d.update(other)` · `d \|= other` | `O(m)` | `O(m)` | right side wins on clashes |
-| Merge into new | `a \| b` (3.9+) · `{**a, **b}` | `O(n+m)` | `O(n+m)` | |
-| Copy | `d.copy()` · `dict(d)` | `O(n)` | `O(n)` | shallow |
+| Iterate | `for k in d`<br>`for k, v in d.items()`<br>`d.values()` | `O(n)` | `O(1)` | ==orange:adding or removing keys while looping raises `RuntimeError`: loop over `list(d)`== |
+| Views | `d.keys()`<br>`d.values()`<br>`d.items()` | `O(1)` | `O(1)` | live views, not copies; `list(d)` takes a snapshot in `O(n)` |
+| Merge | `d.update(other)`<br>`d \|= other` | `O(m)` | `O(m)` | right side wins on clashes |
+| Merge into new | `a \| b` (3.9+)<br>`{**a, **b}` | `O(n+m)` | `O(n+m)` | |
+| Copy | `d.copy()`<br>`dict(d)` | `O(n)` | `O(n)` | shallow |
 | Clear | `d.clear()` | `O(n)` | `O(1)` | |
-| Sort by key / value | `sorted(d)` · `sorted(d.items(), key=lambda kv: kv[1])` | `O(n log n)` | `O(n)` | returns a list; rebuild with `dict(...)` if needed |
+| Sort by key / value | `sorted(d)`<br>`sorted(d.items(), key=lambda kv: kv[1])` | `O(n log n)` | `O(n)` | returns a list; rebuild with `dict(...)` if needed |
 | Key with max value | `max(d, key=d.get)` | `O(n)` | `O(1)` | ==orange:`ValueError` on an empty dict== |
 | Invert | `{v: k for k, v in d.items()}` | `O(n)` | `O(n)` | duplicate values collapse to one key |
-| Counter | `c = Counter(it)` · `c[x]` | `O(n)` | `O(k)` | k = distinct items ==green:missing keys read as 0== |
+| Counter | `c = Counter(it)`<br>`c[x]` | `O(n)` | `O(k)` | k = distinct items ==green:missing keys read as 0== |
 | Top k | `c.most_common(k)` | `O(n log k)` | `O(k)` | `O(n log n)` with no k |
-| defaultdict | `g = defaultdict(list)` · `g[k].append(x)` | `O(1)*` | `O(1)*` | ==purple:grouping, adjacency lists== ==pink:even READING `g[k]` creates the key== |
+| defaultdict | `g = defaultdict(list)`<br>`g[k].append(x)` | `O(1)*` | `O(1)*` | ==purple:grouping, adjacency lists== ==pink:even READING `g[k]` creates the key== |
 | Unhashable key | `d[[1, 2]] = 0` | ==off:not allowed== | | ==orange:`TypeError`: use a tuple `d[(1, 2)]`== |
 | Equality | `a == b` | `O(n)` | `O(1)` | ==blue:insertion order is ignored for `==`== |
 
@@ -1380,23 +1385,23 @@ Letters: **n** = items in the container, **k** = items added, removed or touched
 | Operation | Code | Time | Space | Notes |
 |---|---|---|---|---|
 | Empty | `st = set()` | `O(1)` | `O(1)` | ==pink:`{}` makes a dict, not a set== |
-| Build | `set(it)` · `{x % 3 for x in nums}` | `O(n)` | `O(n)` | duplicates disappear |
+| Build | `set(it)`<br>`{x % 3 for x in nums}` | `O(n)` | `O(n)` | duplicates disappear |
 | Add | `st.add(x)` | `O(1)*` | `O(1)*` | adding an existing item does nothing |
 | Remove | `st.remove(x)` | `O(1)` | `O(1)` | ==orange:`KeyError` if missing== |
 | Remove if present | `st.discard(x)` | `O(1)` | `O(1)` | ==green:never raises== |
 | Pop | `st.pop()` | `O(1)` | `O(1)` | ==pink:an arbitrary item== ==orange:`KeyError` on empty== |
 | Membership | `x in st` | `O(1)` | `O(1)` | ==purple:the "have I seen this?" check behind two-sum, duplicates, cycles== |
 | Length | `len(st)` | `O(1)` | `O(1)` | |
-| Union | `a \| b` · `a.union(it)` | `O(n+m)` | `O(n+m)` | |
+| Union | `a \| b`<br>`a.union(it)` | `O(n+m)` | `O(n+m)` | |
 | Intersection | `a & b` | `O(min(n,m))` | `O(min(n,m))` | loops over the smaller set |
 | Difference | `a - b` | `O(n)` | `O(n)` | items in `a` that are not in `b` |
 | Symmetric difference | `a ^ b` | `O(n+m)` | `O(n+m)` | in exactly one of the two |
-| In-place versions | `a \|= b` · `a &= b` · `a -= b` · `a.update(it)` | `O(m)` | `O(m)` | m = size of the right-hand side; `&=` costs about the same as `&` |
-| Subset / disjoint | `a <= b` · `a.isdisjoint(b)` | `O(n)` | `O(1)` | `a < b` is a strict subset |
+| In-place versions | `a \|= b`<br>`a &= b`<br>`a -= b`<br>`a.update(it)` | `O(m)` | `O(m)` | m = size of the right-hand side; `&=` costs about the same as `&` |
+| Subset / disjoint | `a <= b`<br>`a.isdisjoint(b)` | `O(n)` | `O(1)` | `a < b` is a strict subset |
 | Iterate | `for x in st` | `O(n)` | `O(1)` | ==pink:order is arbitrary: never rely on it== |
 | Sort | `sorted(st)` | `O(n log n)` | `O(n)` | gives a list |
-| Dedupe a list | `list(set(lst))` · `list(dict.fromkeys(lst))` | `O(n)` | `O(n)` | ==green:`dict.fromkeys` keeps the original order, `set` doesn't== |
-| Copy / clear | `st.copy()` · `st.clear()` | `O(n)` | `O(n)` · `O(1)` | |
+| Dedupe a list | `list(set(lst))`<br>`list(dict.fromkeys(lst))` | `O(n)` | `O(n)` | ==green:`dict.fromkeys` keeps the original order, `set` doesn't== |
+| Copy / clear | `st.copy()`<br>`st.clear()` | `O(n)` | `O(n)`<br>`O(1)` | |
 | Index | `st[0]` | ==off:not allowed== | | ==orange:`TypeError`: sets have no positions== |
 | Unhashable item | `st.add([1, 2])` | ==off:not allowed== | | ==orange:`TypeError`: add a tuple instead== |
 | Set of sets | `{frozenset(a), frozenset(b)}` | `O(n)` | `O(n)` | `frozenset` is the immutable, hashable set |
@@ -1406,21 +1411,21 @@ Letters: **n** = items in the container, **k** = items added, removed or touched
 
 | Operation | Code | Time | Space | Notes |
 |---|---|---|---|---|
-| Create | `from collections import deque` · `dq = deque()` | `O(1)` | `O(1)` | |
+| Create | `from collections import deque`<br>`dq = deque()` | `O(1)` | `O(1)` | |
 | From iterable | `deque([1, 2, 3])` | `O(n)` | `O(n)` | |
 | Bounded | `deque(maxlen=k)` | `O(1)` | `O(k)` | ==pink:appending to a full deque silently drops an item from the OTHER end== ==purple:"last k items" windows== |
-| Append either end | `dq.append(x)` · `dq.appendleft(x)` | `O(1)` | `O(1)` | ==yellow:true `O(1)` at both ends, not amortized== |
-| Pop either end | `dq.pop()` · `dq.popleft()` | `O(1)` | `O(1)` | ==green:`append` + `popleft` is THE queue (BFS)== ==orange:`IndexError` on empty== |
-| Extend | `dq.extend(it)` · `dq.extendleft(it)` | `O(k)` | `O(k)` | ==pink:`extendleft([1, 2, 3])` puts them in as 3, 2, 1== |
-| Peek ends | `dq[0]` · `dq[-1]` | `O(1)` | `O(1)` | |
-| Index the middle | `dq[i]` · `dq[i] = x` | `O(n)` | `O(1)` | walks the blocks from the nearer end |
-| Insert / delete in middle | `dq.insert(i, x)` · `del dq[i]` · `dq.remove(x)` | `O(n)` | `O(1)` | |
+| Append either end | `dq.append(x)`<br>`dq.appendleft(x)` | `O(1)` | `O(1)` | ==yellow:true `O(1)` at both ends, not amortized== |
+| Pop either end | `dq.pop()`<br>`dq.popleft()` | `O(1)` | `O(1)` | ==green:`append` + `popleft` is THE queue (BFS)== ==orange:`IndexError` on empty== |
+| Extend | `dq.extend(it)`<br>`dq.extendleft(it)` | `O(k)` | `O(k)` | ==pink:`extendleft([1, 2, 3])` puts them in as 3, 2, 1== |
+| Peek ends | `dq[0]`<br>`dq[-1]` | `O(1)` | `O(1)` | |
+| Index the middle | `dq[i]`<br>`dq[i] = x` | `O(n)` | `O(1)` | walks the blocks from the nearer end |
+| Insert / delete in middle | `dq.insert(i, x)`<br>`del dq[i]`<br>`dq.remove(x)` | `O(n)` | `O(1)` | |
 | Membership | `x in dq` | `O(n)` | `O(1)` | |
-| Rotate | `dq.rotate(k)` · `dq.rotate(-k)` | `O(k)` | `O(1)` | right by k / left by k |
+| Rotate | `dq.rotate(k)`<br>`dq.rotate(-k)` | `O(k)` | `O(1)` | right by k / left by k |
 | Length | `len(dq)` | `O(1)` | `O(1)` | |
-| Slice | `dq[1:3]` | ==off:not allowed== | | ==orange:`TypeError`== · use `list(itertools.islice(dq, 1, 3))` |
+| Slice | `dq[1:3]` | ==off:not allowed== | | ==orange:`TypeError`==<br>use `list(itertools.islice(dq, 1, 3))` |
 | Iterate | `for x in dq` | `O(n)` | `O(1)` | ==orange:changing it while looping raises `RuntimeError`== |
-| Sort / reverse | `sorted(dq)` · `dq.reverse()` | `O(n log n)` | `O(n)` | no `.sort()` method |
+| Sort / reverse | `sorted(dq)`<br>`dq.reverse()` | `O(n log n)` | `O(n)` | no `.sort()` method |
 | Monotonic queue | pop from the back while smaller, `popleft` when out of window | `O(n)` | `O(k)` | ==purple:sliding window maximum, every item in and out once== |
 
 ### ✏️ NumPy `ndarray` (mutable), operation by operation
@@ -1428,27 +1433,27 @@ Letters: **n** = items in the container, **k** = items added, removed or touched
 | Operation | Code | Time | Space | Notes |
 |---|---|---|---|---|
 | From a list | `a = np.array([1, 2, 3])` | `O(n)` | `O(n)` | ==blue:one dtype: `[1, 2.5]` becomes all floats, add a string and everything becomes strings== |
-| Zeros / ones / fill | `np.zeros(n)` · `np.ones((r, c))` · `np.full(n, 7)` | `O(n)` | `O(n)` | ==pink:`np.zeros(n)` is FLOATS (0.0); pass `dtype=int` for ints== |
+| Zeros / ones / fill | `np.zeros(n)`<br>`np.ones((r, c))`<br>`np.full(n, 7)` | `O(n)` | `O(n)` | ==pink:`np.zeros(n)` is FLOATS (0.0); pass `dtype=int` for ints== |
 | Uninitialised | `np.empty(n)` | `O(1)` | `O(n)` | ==pink:whatever bytes were in memory, not zeros== |
-| Ranges | `np.arange(0, 10, 2)` · `np.linspace(0, 1, 5)` | `O(n)` | `O(n)` | `arange` excludes the end, `linspace` includes it |
-| Shape and size | `a.shape` · `a.size` · `a.ndim` · `len(a)` | `O(1)` | `O(1)` | ==blue:`len(a)` is the number of rows only== |
-| Read / write | `a[i]` · `a[r, c]` · `a[i] = x` | `O(1)` | `O(1)` | ==pink:writes are cast to the dtype: 3.9 into an int array stores 3== |
-| Slice | `a[i:j]` · `a[:, 0]` · `a[::-1]` | `O(1)` | `O(1)` | ==blue:a VIEW of the same memory== ==pink:changing the slice changes `a`: `.copy()` it== |
-| Boolean mask | `a[a > 0]` · `a[(a > 0) & (a < 9)]` | `O(n)` | `O(n)` | a copy ==pink:use `&` `\|` `~` with brackets, not `and` / `or`== |
+| Ranges | `np.arange(0, 10, 2)`<br>`np.linspace(0, 1, 5)` | `O(n)` | `O(n)` | `arange` excludes the end, `linspace` includes it |
+| Shape and size | `a.shape`<br>`a.size`<br>`a.ndim`<br>`len(a)` | `O(1)` | `O(1)` | ==blue:`len(a)` is the number of rows only== |
+| Read / write | `a[i]`<br>`a[r, c]`<br>`a[i] = x` | `O(1)` | `O(1)` | ==pink:writes are cast to the dtype: 3.9 into an int array stores 3== |
+| Slice | `a[i:j]`<br>`a[:, 0]`<br>`a[::-1]` | `O(1)` | `O(1)` | ==blue:a VIEW of the same memory== ==pink:changing the slice changes `a`: `.copy()` it== |
+| Boolean mask | `a[a > 0]`<br>`a[(a > 0) & (a < 9)]` | `O(n)` | `O(n)` | a copy ==pink:use `&` `\|` `~` with brackets, not `and` / `or`== |
 | Fancy index | `a[[0, 2, 4]]` | `O(k)` | `O(k)` | a copy, not a view |
 | Append | `np.append(a, x)` | `O(n)` | `O(n)` | ==pink:copies the whole array every time: `O(n²)` in a loop== ==green:build a list, convert once== |
-| Insert / delete | `np.insert(a, i, x)` · `np.delete(a, i)` | `O(n)` | `O(n)` | always a new array |
-| Concatenate | `np.concatenate([a, b])` · `np.vstack([a, b])` | `O(n+m)` | `O(n+m)` | |
-| Element-wise math | `a + b` · `a * 2` · `a ** 2` · `np.sqrt(a)` | `O(n)` | `O(n)` | ==yellow:vectorised: the loop runs in C== ==pink:on lists, `+` joins and `* 2` repeats== |
-| Broadcasting | `a + 10` · `matrix - row` | `O(n)` | `O(n)` | smaller shapes stretch to fit |
-| Aggregates | `a.sum()` · `a.mean()` · `a.max()` · `a.argmax()` | `O(n)` | `O(1)` | `axis=0` down columns, `axis=1` across rows |
-| Membership | `x in a` · `(a == x).any()` | `O(n)` | `O(n)` | |
-| Find | `np.where(a == x)[0]` · `np.argmax(a)` | `O(n)` | `O(n)` | |
-| Sort | `np.sort(a)` · `a.sort()` · `np.argsort(a)` | `O(n log n)` | `O(n)` | `argsort` gives the indices that would sort |
-| Unique | `np.unique(a)` · `np.unique(a, return_counts=True)` | `O(n log n)` | `O(n)` | sorts as a side effect |
-| Reshape / transpose | `a.reshape(r, c)` · `a.reshape(-1)` · `a.T` | `O(1)` | `O(1)` | usually a view; `-1` means "work it out" |
+| Insert / delete | `np.insert(a, i, x)`<br>`np.delete(a, i)` | `O(n)` | `O(n)` | always a new array |
+| Concatenate | `np.concatenate([a, b])`<br>`np.vstack([a, b])` | `O(n+m)` | `O(n+m)` | |
+| Element-wise math | `a + b`<br>`a * 2`<br>`a ** 2`<br>`np.sqrt(a)` | `O(n)` | `O(n)` | ==yellow:vectorised: the loop runs in C== ==pink:on lists, `+` joins and `* 2` repeats== |
+| Broadcasting | `a + 10`<br>`matrix - row` | `O(n)` | `O(n)` | smaller shapes stretch to fit |
+| Aggregates | `a.sum()`<br>`a.mean()`<br>`a.max()`<br>`a.argmax()` | `O(n)` | `O(1)` | `axis=0` down columns, `axis=1` across rows |
+| Membership | `x in a`<br>`(a == x).any()` | `O(n)` | `O(n)` | |
+| Find | `np.where(a == x)[0]`<br>`np.argmax(a)` | `O(n)` | `O(n)` | |
+| Sort | `np.sort(a)`<br>`a.sort()`<br>`np.argsort(a)` | `O(n log n)` | `O(n)` | `argsort` gives the indices that would sort |
+| Unique | `np.unique(a)`<br>`np.unique(a, return_counts=True)` | `O(n log n)` | `O(n)` | sorts as a side effect |
+| Reshape / transpose | `a.reshape(r, c)`<br>`a.reshape(-1)`<br>`a.T` | `O(1)` | `O(1)` | usually a view; `-1` means "work it out" |
 | Copy | `a.copy()` | `O(n)` | `O(n)` | |
-| Compare | `a == b` · `np.array_equal(a, b)` | `O(n)` | `O(n)` | ==pink:`==` gives an array of True/False== |
+| Compare | `a == b`<br>`np.array_equal(a, b)` | `O(n)` | `O(n)` | ==pink:`==` gives an array of True/False== |
 | Truth test | `if a:` | ==off:not allowed== | | ==orange:`ValueError` (ambiguous) for 2+ items== ==green:use `a.any()` or `a.all()`== |
 | Back to a list | `a.tolist()` | `O(n)` | `O(n)` | gives plain Python ints and floats |
 | Overflow | `np.array([2**62]) * 4` | `O(n)` | `O(n)` | ==pink:fixed-size ints wrap around silently; Python ints never overflow== |
@@ -1463,10 +1468,10 @@ Letters: **n** = items in the container, **k** = items added, removed or touched
 | Pop smallest | `heapq.heappop(heap)` | `O(log n)` | `O(1)` | ==orange:`IndexError` on empty== |
 | Peek smallest | `heap[0]` | `O(1)` | `O(1)` | ==pink:`heap[1]` is NOT the second smallest: a heap is not sorted== |
 | Push then pop | `heapq.heappushpop(heap, x)` | `O(log n)` | `O(1)` | faster than the two calls |
-| k smallest / largest | `heapq.nsmallest(k, it)` · `heapq.nlargest(k, it)` | `O(n log k)` | `O(k)` | ==purple:top-k: keep a heap of size k== |
-| Max-heap | `heappush(heap, -x)` · `-heappop(heap)` | `O(log n)` | `O(1)` | ==purple:negate on the way in and out== |
+| k smallest / largest | `heapq.nsmallest(k, it)`<br>`heapq.nlargest(k, it)` | `O(n log k)` | `O(k)` | ==purple:top-k: keep a heap of size k== |
+| Max-heap | `heappush(heap, -x)`<br>`-heappop(heap)` | `O(log n)` | `O(1)` | ==purple:negate on the way in and out== |
 | Priority queue | `heappush(heap, (prio, i, item))` | `O(log n)` | `O(1)` | ==pink:on equal priorities the next field is compared: add a counter `i` so items never are== |
-| Search / remove any item | `x in heap` · `heap.remove(x)` + `heapify` | `O(n)` | `O(1)` | heaps only make the minimum fast |
+| Search / remove any item | `x in heap`<br>`heap.remove(x)` + `heapify` | `O(n)` | `O(1)` | heaps only make the minimum fast |
 | Merge sorted inputs | `heapq.merge(a, b, c)` | `O(n log k)` | `O(k)` | k = number of inputs, lazy iterator |
 
 ---
@@ -1572,11 +1577,12 @@ The short version of everything above: what each structure is, when to reach for
 | Push and pop from one end (undo, matching brackets, DFS) | `list` as a stack | `append` / `pop()` are `O(1)` |
 | Add at one end, remove from the other (BFS, queues) | `deque` | `popleft()` is `O(1)`, `list.pop(0)` is `O(n)` |
 | Check "have I seen x?" many times | `set` | `x in st` is `O(1)`, `x in lst` is `O(n)` |
-| Look up a value by a key, count, or group | `dict` · `Counter` · `defaultdict` | `O(1)` get and set |
-| Use a group of values as a key, or freeze a record | `tuple` · `frozenset` | hashable |
+| Look up a value by a key, count, or group | `dict`, `Counter` or `defaultdict` | `O(1)` get and set |
+| Use a group of values as a key, or freeze a record | `tuple`<br>`frozenset` | hashable |
 | Repeatedly take the smallest or largest | `heapq` | `O(log n)` per push and pop |
 | Keep a list sorted while searching it | `list` + `bisect` | `O(log n)` search, `O(n)` insert |
 | Build text from many pieces | `list` + `"".join` | `O(n)` instead of `O(n²)` |
 | Do maths on lots of numbers at once | NumPy array | vectorised in C, compact memory |
 
 > ==yellow:**The two families to remember:**== sequences (`list`, `tuple`, `str`, `deque`, NumPy arrays) are ==green:fast by position== and ==pink:slow to search==; hash tables (`dict`, `set`) are ==green:fast by key or value== and ==pink:have no positions==. Ask "do I need position, or do I need lookup?" and the right structure, and its costs, follow.
+
