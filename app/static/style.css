@@ -421,3 +421,55 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .seg input:checked + span { background: var(--accent); color: var(--accent-text); }
 .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
 .topbar-right { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+
+/* ---- lesson highlights: complexity badges and fluorescent markers ----
+   `O(…)` code spans become .cx badges (one fluorescent colour per complexity class); ==text==
+   becomes <mark class="hl hl-colour">. Text on them is always near-black, so they read the same
+   on light and dark backgrounds. The mild palette tones the neon down a little. */
+:root {
+  --neon-green: #39ff6a; --neon-lime: #c6ff1a; --neon-cyan: #19f0ff; --neon-yellow: #fff01f;
+  --neon-orange: #ff9a1f; --neon-red: #ff3d6e; --neon-pink: #ff52dc; --neon-blue: #5cc8ff;
+  --neon-purple: #c58cff; --neon-ink: #0b0d10; --neon-tint: 15%;
+}
+:root[data-palette="mild"] {
+  --neon-green: #74f59a; --neon-lime: #d4f56a; --neon-cyan: #6eeaf2; --neon-yellow: #fbf07a;
+  --neon-orange: #fbb569; --neon-red: #f8809c; --neon-pink: #f48fe2; --neon-blue: #8fd3f8;
+  --neon-purple: #cfa9f7; --neon-tint: 12%;
+}
+.cx { --c: var(--neon-yellow); display: inline-block; background: var(--c); color: var(--neon-ink); font: 800 .82em/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: .08em .5em; border-radius: 999px; white-space: nowrap; box-shadow: 0 0 0 1px rgba(0,0,0,.18) inset; }
+.cx-1 { --c: var(--neon-green); }
+.cx-1a { --c: var(--neon-lime); }
+.cx-log { --c: var(--neon-cyan); }
+.cx-n { --c: var(--neon-yellow); }
+.cx-nlogn { --c: var(--neon-orange); }
+.cx-n2 { --c: var(--neon-red); }
+:root[data-theme="dark"] .cx { box-shadow: 0 0 9px color-mix(in srgb, var(--c) 55%, transparent); }
+mark.hl { --c: var(--neon-yellow); background: var(--c); color: var(--neon-ink); padding: .05em .3em; border-radius: 4px; font-weight: 600; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+mark.hl code { background: rgba(255,255,255,.45); color: var(--neon-ink); }
+mark.hl strong { color: var(--neon-ink); }
+mark.hl-pink { --c: var(--neon-pink); }
+mark.hl-green { --c: var(--neon-green); }
+mark.hl-blue { --c: var(--neon-blue); }
+mark.hl-orange { --c: var(--neon-orange); }
+mark.hl-purple { --c: var(--neon-purple); }
+mark.hl-off { background: var(--surface-2); color: var(--muted); font-weight: 500; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+mark.hl-off code { background: none; color: inherit; }
+:root[data-theme="dark"] mark.hl:not(.hl-off) { box-shadow: 0 0 8px color-mix(in srgb, var(--c) 45%, transparent); }
+/* Rows of a table with a "Time" column take the colour of their time complexity. */
+.lesson-table tr:has(> td.time-col .cx) > td { background: color-mix(in srgb, var(--row) var(--neon-tint), var(--surface)); }
+.lesson-table tr:has(> td.time-col .cx) > td:first-child { box-shadow: 4px 0 0 var(--row) inset; }
+.lesson-table tr:has(> td.time-col .cx-1) { --row: var(--neon-green); }
+.lesson-table tr:has(> td.time-col .cx-1a) { --row: var(--neon-lime); }
+.lesson-table tr:has(> td.time-col .cx-log) { --row: var(--neon-cyan); }
+.lesson-table tr:has(> td.time-col .cx-n) { --row: var(--neon-yellow); }
+.lesson-table tr:has(> td.time-col .cx-nlogn) { --row: var(--neon-orange); }
+.lesson-table tr:has(> td.time-col .cx-n2) { --row: var(--neon-red); }
+/* Wide comparison tables: keep the first column in view while scrolling sideways. `overflow: clip`
+   (not hidden) keeps the rounded corners without making the table its own scroll box. */
+.lesson-table { overflow: clip; }
+.lesson-table td:first-child, .lesson-table th:first-child { position: sticky; left: 0; z-index: 1; }
+.lesson-table td:first-child { background: var(--surface); }
+/* Tables with 7+ columns (the at-a-glance comparison) scroll sideways instead of squashing. */
+.lesson-table:has(th:nth-child(7)) td { min-width: 13rem; }
+.lesson-table:has(th:nth-child(7)) td:first-child { min-width: 8.5rem; }
+.lesson-table th:first-child { background: var(--surface-2); }

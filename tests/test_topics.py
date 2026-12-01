@@ -69,7 +69,7 @@ def test_python_basics_topic(app):
     topics = app.extensions["topics"]
     t = topics["python-basics"]
     assert t["title"] == "Python Basics"
-    assert len(t["lesson"]["sections"]) == 31  # the Table of Contents is dropped
+    assert len(t["lesson"]["sections"]) == 33  # the Table of Contents is dropped
     assert [e["id"] for e in t["exams"]] == ["python-basics"]
     assert len(t["exercises"]) == 54
     assert all(ex["lesson"] is not None for ex in t["exercises"]), "every exercise links to a lesson section"
@@ -99,6 +99,23 @@ def test_lesson_parsing_and_links():
 def test_lesson_html_is_escaped():
     html = str(parse_lesson("## 1. X\n\n<script>alert(1)</script>\n", "demo")["sections"][0]["html"])
     assert "<script>" not in html
+
+
+def test_complexity_badges_and_highlights():
+    from app.lesson import complexity_class
+    assert [complexity_class(t) for t in ("O(1)", "O(1)*", "O(log n)", "O(n)", "O(k)", "O(n+m)",
+                                          "O(min(n,m))", "O(n log n)", "O(n log k)", "O(n²)")] == [
+        "cx-1", "cx-1a", "cx-log", "cx-n", "cx-n", "cx-n", "cx-n", "cx-nlogn", "cx-nlogn", "cx-n2"]
+    assert complexity_class("x == y") is None and complexity_class("Ordinal(1)") is None
+    md = ("## 1. X\n\nUse ==pink:`a == b` here== and ==plain== but x == y stays text. `O(1)` `len(x)`"
+          " ==<b>==\n\n| Op | Time | Space |\n|---|---|---|\n| `a \\| b` | `O(n)` | `O(1)` |\n")
+    html = str(parse_lesson(md, "demo")["sections"][0]["html"])
+    assert '<mark class="hl hl-pink"><code>a == b</code> here</mark>' in html
+    assert '<mark class="hl hl-yellow">plain</mark>' in html and "x == y stays" in html
+    assert '<span class="cx cx-1">O(1)</span>' in html and "<code>len(x)</code>" in html
+    assert "<b>" not in html  # still escaped inside a highlight
+    assert '<td class="time-col"><span class="cx cx-n">O(n)</span></td>' in html
+    assert "<td><code>a | b</code></td>" in html
 
 
 def test_slugify_matches_github():
@@ -140,7 +157,7 @@ def test_topic_pages_require_login(client):
 def test_home_and_overview(client):
     register(client)
     home = client.get("/").get_data(as_text=True)
-    assert "Python Basics" in home and "0/31 sections read" in home and "0/54 exercises solved" in home
+    assert "Python Basics" in home and "0/33 sections read" in home and "0/54 exercises solved" in home
     page = client.get(TOPIC).get_data(as_text=True)
     for text in ("Lesson", "Practice", "Quiz", "Start: What Is Python, and How Do You Run It", "130 questions"):
         assert text in page
@@ -153,9 +170,9 @@ def test_home_and_overview(client):
 def test_lesson_reading_progress(client):
     register(client)
     index = client.get(f"{TOPIC}/lesson").get_data(as_text=True)
-    assert "0 of 31 sections read" in index and "Table of Contents" not in index
+    assert "0 of 33 sections read" in index and "Table of Contents" not in index
     page = client.get(f"{TOPIC}/lesson/7-lists").get_data(as_text=True)
-    assert "Section 7 of 31" in page and "Practice this" in page and "Two Sum" in page
+    assert "Section 7 of 33" in page and "Practice this" in page and "Two Sum" in page
     assert f'href="{TOPIC}/lesson/17-comprehensions-and-generator-expressions"' in page
     assert client.get(f"{TOPIC}/lesson/nope").status_code == 404
 
@@ -163,15 +180,15 @@ def test_lesson_reading_progress(client):
     r = client.post(f"{TOPIC}/lesson/7-lists/read", data={"csrf_token": token, "next": "1"})
     assert r.headers["Location"].endswith(f"{TOPIC}/lesson/8-tuples")
     client.post(f"{TOPIC}/lesson/7-lists/read", data={"csrf_token": token})  # twice is fine
-    assert "1 of 31 sections read" in client.get(f"{TOPIC}/lesson").get_data(as_text=True)
-    assert "1/31 sections read" in client.get("/").get_data(as_text=True)
+    assert "1 of 33 sections read" in client.get(f"{TOPIC}/lesson").get_data(as_text=True)
+    assert "1/33 sections read" in client.get("/").get_data(as_text=True)
     assert "Mark as unread" in client.get(f"{TOPIC}/lesson/7-lists").get_data(as_text=True)
 
     client.post(f"{TOPIC}/lesson/7-lists/read", data={"csrf_token": token, "read": "0"})
-    assert "0 of 31 sections read" in client.get(f"{TOPIC}/lesson").get_data(as_text=True)
+    assert "0 of 33 sections read" in client.get(f"{TOPIC}/lesson").get_data(as_text=True)
     assert client.post(f"{TOPIC}/lesson/7-lists/read", data={}).status_code == 400  # CSRF
 
-    last = f"{TOPIC}/lesson/31-where-to-go-from-here"
+    last = f"{TOPIC}/lesson/33-key-points-of-every-data-structure"
     assert client.post(f"{last}/read", data={"csrf_token": token, "next": "1"}).headers["Location"].endswith(f"{TOPIC}/lesson")
 
 
@@ -181,7 +198,7 @@ def test_lesson_progress_is_per_user(client, app):
     client.post(f"{TOPIC}/lesson/1-what-is-python-and-how-do-you-run-it/read", data={"csrf_token": token})
     other = app.test_client()
     register(other, "bob")
-    assert "0 of 31 sections read" in other.get(f"{TOPIC}/lesson").get_data(as_text=True)
+    assert "0 of 33 sections read" in other.get(f"{TOPIC}/lesson").get_data(as_text=True)
 
 
 def test_try_lesson_code_in_scratchpad(client):
