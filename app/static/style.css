@@ -456,17 +456,20 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .cx-nlogn { --c: var(--neon-orange); }
 .cx-n2 { --c: var(--neon-red); }
 :root[data-theme="dark"] .cx { box-shadow: 0 0 9px color-mix(in srgb, var(--c) 55%, transparent); }
-mark.hl { --c: var(--neon-yellow); background: var(--c); color: var(--neon-ink); padding: .05em .3em; border-radius: 4px; font-weight: 600; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-mark.hl code { background: rgba(255,255,255,.45); color: var(--neon-ink); }
-mark.hl strong { color: var(--neon-ink); }
+/* Highlights look like a marker pen, not a badge: a tint behind the text plus a thick
+   underline in the colour, square corners, text in the normal ink. That keeps them apart from
+   the solid round complexity badges even where the colours are similar. */
+mark.hl { --c: var(--neon-yellow); background: color-mix(in srgb, var(--c) 30%, transparent); color: inherit; padding: .05em .2em 0; border-radius: 0; border-bottom: 3px solid var(--c); font-weight: 600; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+mark.hl code { background: transparent; color: inherit; }
+mark.hl strong { color: inherit; }
 mark.hl-pink { --c: var(--neon-pink); }
 mark.hl-green { --c: var(--neon-green); }
 mark.hl-blue { --c: var(--neon-blue); }
 mark.hl-orange { --c: var(--neon-orange); }
 mark.hl-purple { --c: var(--neon-purple); }
-mark.hl-off { background: var(--surface-2); color: var(--muted); font-weight: 500; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+mark.hl-off { background: var(--surface-2); border-bottom: 0; color: var(--muted); font-weight: 500; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
 mark.hl-off code { background: none; color: inherit; }
-:root[data-theme="dark"] mark.hl:not(.hl-off) { box-shadow: 0 0 8px color-mix(in srgb, var(--c) 45%, transparent); }
+:root[data-theme="dark"] mark.hl:not(.hl-off) { background: color-mix(in srgb, var(--c) 22%, transparent); }
 /* Rows of a table with a "Time" column take the colour of their time complexity. */
 .lesson-table tr:has(> td.time-col .cx) > td { background: color-mix(in srgb, var(--row) var(--neon-tint), var(--surface)); }
 .lesson-table tr:has(> td.time-col .cx) > td:first-child { box-shadow: 4px 0 0 var(--row) inset; }
