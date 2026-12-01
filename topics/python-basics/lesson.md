@@ -261,6 +261,64 @@ sorted([3, 1, 2])                     # [1, 2, 3] — returns a NEW sorted list
 
 `list.sort()` vs `sorted(list)`: `.sort()` sorts the list **in place** and returns `None`; `sorted(...)` returns a brand-new sorted list and leaves the original untouched. This distinction matters — more on it in [section 15](#15-enumerate-zip-and-sorted).
 
+### `b = a` vs `b = a.copy()`: a second name vs a real copy
+
+`b = a` copies **nothing**. It gives the same list a second name, so a change made through either name shows up in both. `a.copy()` builds a **new** list holding the same items.
+
+```python
+a = [1, 2, 3]
+b = a            # same object:  b is a  -> True
+b.append(4)
+print(a)         # [1, 2, 3, 4]  <- a changed too: there is only one list
+
+a = [1, 2, 3]
+c = a.copy()     # new object:   c is a  -> False   (same as a[:] or list(a))
+c.append(4)
+print(a)         # [1, 2, 3]     <- a is untouched
+```
+
+| | `b = a` | `b = a.copy()` |
+|---|---|---|
+| What you get | the **same** list, a second name | a **new** list, same items |
+| Time / extra space | `O(1)` / `O(1)` | `O(n)` / `O(n)` |
+| `b.append(4)` changes `a`? | ==pink:yes ?? There is only one list object. `a` and `b` are two labels on it, so any change through `b` is a change to `a`.== | ==green:no ?? `b` is a separate list, so appending to it leaves `a` alone.== |
+| `b is a` | `True` | `False` |
+
+**The catch: `.copy()` is shallow.** It copies the outer list, but the items inside are shared. With nested lists, a change to an inner list still shows up in both:
+
+```python
+grid = [[0, 0], [0, 0]]
+g2 = grid.copy()
+g2[0][0] = 9
+print(grid)      # [[9, 0], [0, 0]]  <- the inner rows are shared
+
+import copy
+g3 = copy.deepcopy(grid)        # copies every level: fully independent
+g4 = [row[:] for row in grid]   # same result for a 2-D list, and faster
+```
+
+The same rule applies when you pass a list to a function: the function gets **the same list**, not a copy. So `lst.append(x)` inside a function changes the caller's list, with no `return` needed.
+
+### `lst.reverse()` vs `lst[::-1]`: reverse in place vs a reversed copy
+
+Both give the same order, but they are not the same operation:
+
+```python
+a = [1, 2, 3]
+b = a[::-1]      # b = [3, 2, 1], a is still [1, 2, 3]
+a.reverse()      # a = [3, 2, 1]; the call itself returns None
+a = a.reverse()  # BUG: a is now None
+```
+
+| | `lst.reverse()` | `lst[::-1]` | `reversed(lst)` |
+|---|---|---|---|
+| What it does | flips **this** list | builds a **new** reversed list | lazy iterator, no copy |
+| Returns | `None` | the new list | an iterator |
+| Time / extra space | `O(n)` / `O(1)` | `O(n)` / `O(n)` | `O(1)` to start / `O(1)` |
+| Use it when | you want the list itself changed | you need a reversed copy, or `return lst[::-1]` | looping backwards: `for x in reversed(lst)` |
+
+Which types have a `.reverse()` method? Only ==yellow:`list` and `deque` ?? Both are mutable sequences, so they can flip themselves in place. `str` and `tuple` are immutable and can't change, so they have no `.reverse()`.==. For `str` and `tuple`, use `s[::-1]`. A `dict` has no method, but `reversed(d)` walks the keys in reverse insertion order (Python 3.8+). A `set` has no order to reverse. A NumPy array uses `a[::-1]`, which is a view with no copy.
+
 > **Where this goes next:** lists are the backbone of nearly every algorithm you'll write. List comprehensions ([section 17](#17-comprehensions-and-generator-expressions)) are a faster way to *build* a list from a loop.
 
 ---
