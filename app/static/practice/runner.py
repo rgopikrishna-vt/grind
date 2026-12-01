@@ -182,3 +182,72 @@ def grade(code, groups, emit=None):
     out["total"] = len(out["results"])
     out["passed"] = sum(1 for r in out["results"] if r["ok"])
     return out
+
+
+def _check_label(stmt, source):
+    """How a check is shown: the call it makes, and whether it checks an in-place change.
+
+    `after(fn, obj, *args) == want` (a helper that calls fn(obj, *args) and returns obj) is shown
+    as `fn(obj, *args)`, since what is compared is obj after the call."""
+    seg = lambda node: ast.get_source_segment(source, node) or ""
+    t = stmt.test
+    if not (isinstance(t, ast.Compare) and len(t.ops) == 1 and isinstance(t.ops[0], ast.Eq)):
+        return seg(t), False
+    left = t.left
+    if (isinstance(left, ast.Call) and isinstance(left.func, ast.Name) and left.func.id == "after"
+            and len(left.args) >= 2 and not left.keywords):
+        return f"{seg(left.args[0])}({', '.join(seg(a) for a in left.args[1:])})", True
+    return seg(left), False
+
+
+def check_cell(setup, code, checks, emit=None):
+    """Notebook drill: run hidden `setup`, then one cell's `code`, then that cell's checks.
+
+    Each check is one `assert` statement. Returns {"error": text or None, "checks": [{"call",
+    "inplace", "ok", "got", "expected", "message"}], "passed": int, "total": int}. `got` is the
+    repr of what the call returned (or the object after an in-place call), shown even on success.
+    """
+    emit = emit or (lambda kind, text: None)
+    ns = _fresh_namespace()
+    out = {"error": None, "checks": [], "passed": 0, "total": len(checks)}
+    with _Redirect(lambda kind, text: None):
+        try:
+            exec(compile(setup or "", "<setup>", "exec"), ns)
+        except BaseException as exc:
+            out["error"] = "Exercise setup failed:\n" + format_exception(exc)
+            return out
+    filename = _register_source(code, "cell")
+    with _Redirect(emit):
+        try:
+            exec(compile(code, filename, "exec"), ns)
+        except BaseException as exc:
+            out["error"] = format_exception(exc)
+            return out
+    for src in checks:
+        res = {"call": src, "inplace": False, "ok": False, "got": None, "expected": None, "message": None}
+        try:
+            stmt = ast.parse(src, "<check>", "exec").body[0]
+            res["call"], res["inplace"] = _check_label(stmt, src)
+        except SyntaxError as exc:
+            res["message"] = format_exception(exc)
+            out["checks"].append(res)
+            continue
+        with _Redirect(emit):
+            try:
+                if _is_simple_equality(stmt):
+                    got = eval(compile(ast.Expression(stmt.test.left), "<check>", "eval"), ns)
+                    expected = eval(compile(ast.Expression(stmt.test.comparators[0]), "<check>", "eval"), ns)
+                    res["got"], res["expected"] = _short_repr(got), _short_repr(expected)
+                    # True/False answers must really be bools: 1 == True, but it isn't the answer.
+                    res["ok"] = bool(got == expected) and (type(got) is bool or not isinstance(expected, bool))
+                else:
+                    value = eval(compile(ast.Expression(stmt.test), "<check>", "eval"), ns)
+                    res["ok"] = bool(value)
+                    if not res["ok"] and stmt.msg is not None:
+                        res["message"] = str(eval(compile(ast.Expression(stmt.msg), "<check>", "eval"), ns))
+            except BaseException as exc:
+                lines = format_exception(exc).splitlines()
+                res["message"] = lines[-1] if lines else type(exc).__name__
+        out["checks"].append(res)
+    out["passed"] = sum(1 for r in out["checks"] if r["ok"])
+    return out

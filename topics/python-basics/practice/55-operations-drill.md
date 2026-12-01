@@ -4,18 +4,17 @@ title: Drill: basic operations on every data type
 topic: Data type operations
 difficulty: easy
 lesson: 32
+layout: cells
 ---
 
 ## Prompt
-A syntax drill for the big summary table in section 32. Each function below needs **one line**: the syntax for the operation in its comment. No algorithms, nothing clever.
+A syntax drill for the big summary table in section 32. Each cell is one function, and each needs **one line**: the syntax for the operation it names. No algorithms, nothing clever.
 
-- Functions that say **in place** change the argument and return nothing.
+Write the line, then press **▶ Run** (or Shift+Enter). The cell calls your function with fixed inputs and shows what it returned next to what was expected, then says **Correct** or **Wrong**.
+
+- Functions that say **in place** change the argument and return nothing. For those, the check shows what the argument became.
 - Every other function **returns** the result.
-- `deque` is already imported for you.
-
-**Check as you go:** answer one function, then press **Submit**. Every function has its own check, in the same order as the code, and each shows a ✓ or a ✗ with what your function gave and what was expected. Functions you haven't done yet just show ✗, so you can work through them one at a time. A few hidden edge-case tests run after them.
-
-You can also press **Run**, then call a function in the **Try it** box below the editor, for example `list_get([10, 20, 30], 1)`, to see exactly what it returns.
+- Stuck? **Show answer** reveals the one line for that cell.
 
 ## Starter
 ```python
@@ -166,8 +165,7 @@ def deque_last_k(k):              # return an empty deque that keeps only the la
 
 ## Examples
 ```python
-# One check per function. Press Submit any time: each line below gets a ✓ or a ✗
-# with what your function gave and what was expected. Unfinished ones show ✗.
+# One check per function: each runs with the cell for that function.
 # after(fn, obj, *args) calls fn(obj, *args) and returns obj, to check in-place changes.
 def after(fn, obj, *args):
     fn(obj, *args)
@@ -252,29 +250,33 @@ def after(fn, obj, *args):
     fn(obj, *args)
     return obj
 
-assert type(list_empty()) is list
-assert after(list_append, [1], [2, 3]) == [1, [2, 3]]
-assert after(list_pop_last, [1, 2, 3]) == [1, 2]
-assert after(list_pop_at, [1, 2, 3], 0) == [2, 3]
-assert list_contains([1, 2], 5) == False
-assert list_copy([1, 2]) is not list_copy([1, 2])
-assert after(lambda grid: grid[0].__setitem__(0, 1), list_grid(2, 3)) == [[1, 0, 0], [0, 0, 0]]
-assert type(tuple_empty()) is tuple
-assert str_find("hello", "z") == -1
-assert after(dict_set, {"a": 1}, "a", 5) == {"a": 5}
-assert dict_get_or({"a": 1}, "a", 0) == 1
-assert dict_pop_or_none({}, "a") == None
-assert after(dict_pop_or_none, {"a": 1}, "a") == {}
-assert dict_has({"a": 1}, 1) == False
-assert after(dict_count_up, {}, "a") == {"a": 1}
-assert type(set_empty()) is set
-assert after(set_add, {1}, 1) == {1}
-assert after(set_discard, {1}, 99) == {1}
-assert set_has({1, 2}, 3) == False
-assert type(deque_empty()) is deque
-assert after(deque_pop, deque([1, 2, 3])) == deque([1, 2])
-assert after(deque_pop_left, deque([1, 2, 3])) == deque([2, 3])
-assert len(after(deque_peek_left, deque([1, 2, 3]))) == 3
+def rows_are_separate(grid):
+    grid[0][0] = 1
+    return grid
+
+assert type(list_empty()) is list  # must be a list, not just something empty
+assert after(list_append, [1], [2, 3]) == [1, [2, 3]]  # append adds one item, even a list
+assert after(list_pop_last, [1, 2, 3]) == [1, 2]  # the item is gone from the list
+assert after(list_pop_at, [1, 2, 3], 0) == [2, 3]  # the item is gone from the list
+assert list_contains([1, 2], 5) == False  # missing item
+assert list_copy([1, 2]) is not list_copy([1, 2])  # a new list each time
+assert rows_are_separate(list_grid(2, 3)) == [[1, 0, 0], [0, 0, 0]]  # [[0] * cols] * rows shares one row
+assert type(tuple_empty()) is tuple  # must be a tuple
+assert str_find("hello", "z") == -1  # missing gives -1, not an error
+assert after(dict_set, {"a": 1}, "a", 5) == {"a": 5}  # an existing key is updated
+assert dict_get_or({"a": 1}, "a", 0) == 1  # a present key ignores the default
+assert dict_pop_or_none({}, "a") == None  # missing key: no KeyError
+assert after(dict_pop_or_none, {"a": 1}, "a") == {}  # the key is gone
+assert dict_has({"a": 1}, 1) == False  # checks keys, not values
+assert after(dict_count_up, {}, "a") == {"a": 1}  # a missing key starts from 0
+assert type(set_empty()) is set  # {} is a dict, not a set
+assert after(set_add, {1}, 1) == {1}  # adding a duplicate changes nothing
+assert after(set_discard, {1}, 99) == {1}  # missing item: no error
+assert set_has({1, 2}, 3) == False  # missing item
+assert type(deque_empty()) is deque  # must be a deque
+assert after(deque_pop, deque([1, 2, 3])) == deque([1, 2])  # the item is gone
+assert after(deque_pop_left, deque([1, 2, 3])) == deque([2, 3])  # the item is gone
+assert after(deque_peek_left, deque([1, 2, 3])) == deque([1, 2, 3])  # peeking must not remove it
 ```
 
 ## Hints

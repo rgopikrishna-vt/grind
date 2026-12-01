@@ -40,6 +40,11 @@ self.onmessage = async function (e) {
       const res = runner.grade(m.code, groups, emit);
       groups.destroy();
       post({ id: m.id, type: "done", value: toJs(res) });
+    } else if (m.cmd === "check") {
+      const checks = pyodide.toPy(m.checks);
+      const res = runner.check_cell(m.setup, m.code, checks, emit);
+      checks.destroy();
+      post({ id: m.id, type: "done", value: toJs(res) });
     } else if (m.cmd === "reset") {
       runner.reset(m.ns === undefined ? null : m.ns);
       post({ id: m.id, type: "done", value: null });

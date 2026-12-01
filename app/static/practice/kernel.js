@@ -89,6 +89,10 @@
     return this.send({ cmd: "grade", code: code, groups: groups }, opts);
   };
 
+  Kernel.prototype.check = function (setup, code, checks, opts) {
+    return this.send({ cmd: "check", setup: setup, code: code, checks: checks }, opts);
+  };
+
   Kernel.prototype.reset = function (ns) {
     return this.send({ cmd: "reset", ns: ns });
   };
