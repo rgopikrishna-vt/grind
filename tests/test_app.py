@@ -138,3 +138,13 @@ def test_users_cannot_see_each_others_attempts(client):
     register(client, "bob")
     assert client.get(f"/attempts/{aid}").status_code == 404
     assert client.get(f"/attempts/{aid}/result").status_code == 404
+
+
+def test_app_icon(client):
+    page = client.get("/login").get_data(as_text=True)
+    assert 'rel="icon" href="/static/favicon.svg"' in page
+    assert 'rel="apple-touch-icon"' in page
+    for url in ("/favicon.ico", "/static/favicon.svg", "/static/apple-touch-icon.png"):
+        r = client.get(url)
+        assert r.status_code == 200, url
+        r.close()

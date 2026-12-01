@@ -42,6 +42,13 @@ File format:
     ```
 
     ## Explanation         (optional) Markdown shown with the solution
+
+Add `layout: cells` to the front matter to show the exercise as a notebook with one cell per
+top-level function of the starter. A `# ---------- name ----------` comment in the starter starts
+a group heading, and the comment on a `def` line becomes that cell's task. Each assert in
+Examples and Tests is a check of the first cell function it names; a trailing `# note` on an
+assert is shown with its result. The starter's other top-level lines and the non-assert lines
+of Examples and Tests are hidden setup that runs before every cell.
 """
 import os
 import re
@@ -104,7 +111,7 @@ def parse_exercise(text, name="exercise"):
 
     examples = code("examples", required=False)
     tests = code("tests")
-    return {
+    ex = {
         "hidden_count": _count_asserts(tests),
         "example_count": _count_asserts(examples),
         "try_snippet": _try_snippet(examples),
@@ -120,7 +127,106 @@ def parse_exercise(text, name="exercise"):
         "hints": hints,
         "solution": code("solution"),
         "explanation": sections.get("explanation", "").strip(),
+        "layout": meta.get("layout", "single"),
     }
+    if ex["layout"] == "cells":
+        ex["cells"], ex["setup"] = _build_cells(ex, name)
+    return ex
+
+
+GROUP_RE = re.compile(r"^#\s*-{2,}\s*(.+?)\s*-{2,}\s*$")
+DEF_RE = re.compile(r"^def\s+([A-Za-z_]\w*)\s*\(")
+MARK_RE = re.compile(r"^# %%\s*([A-Za-z_]\w*)\s*$")
+
+
+def _strip_def_comment(line):
+    """`def f(x):     # do this` -> ("def f(x):", "do this")."""
+    m = re.match(r"^(def\s.*?:)\s*#\s*(.*)$", line)
+    return (m.group(1), m.group(2).strip()) if m else (line.rstrip(), "")
+
+
+def split_functions(code):
+    """Top-level functions in `code` as an OrderedDict name -> source.
+
+    Code saved by the notebook page marks each cell with a `# %% name` line; everything up to the
+    next marker is that cell, even extra helper lines. Plain code is split at top-level `def`
+    lines instead, and a function ends at the next line that is not indented.
+    """
+    lines = (code or "").replace("\r\n", "\n").split("\n")
+    out, cur = OrderedDict(), None
+    if any(MARK_RE.match(line) for line in lines):
+        for line in lines:
+            m = MARK_RE.match(line)
+            if m:
+                cur = m.group(1)
+                out[cur] = []
+            elif cur:
+                out[cur].append(line)
+    else:
+        for line in lines:
+            m = DEF_RE.match(line)
+            if m:
+                cur = m.group(1)
+                out[cur] = [line]
+            elif cur and (not line or line[0] in " \t"):
+                out[cur].append(line)
+            else:
+                cur = None
+    return OrderedDict((k, "\n".join(v).strip("\n") + "\n") for k, v in out.items())
+
+
+def cell_code(source):
+    """A function's source with the task comment taken off its def line."""
+    first, _, rest = source.partition("\n")
+    return _strip_def_comment(first)[0] + ("\n" + rest if rest else "\n")
+
+
+def _build_cells(ex, name):
+    import ast
+    starter_fns = split_functions(ex["starter"])
+    solution_fns = split_functions(ex["solution"])
+    if not starter_fns:
+        raise ValueError(f"{name}: layout: cells needs top-level functions in the starter")
+    group, groups = "", {}
+    for line in ex["starter"].splitlines():
+        m = GROUP_RE.match(line)
+        if m:
+            group = m.group(1)
+        d = DEF_RE.match(line)
+        if d:
+            groups[d.group(1)] = group
+    cells = OrderedDict()
+    for n, src in starter_fns.items():
+        if n not in solution_fns:
+            raise ValueError(f"{name}: solution has no function {n}")
+        header, task = _strip_def_comment(src.split("\n", 1)[0])
+        cells[n] = {
+            "name": n, "group": groups.get(n, ""), "task": task, "signature": header[4:-1],
+            "starter": cell_code(src), "solution": cell_code(solution_fns[n]), "checks": [],
+        }
+    setup = []
+    for stmt in ast.parse(ex["starter"]).body:
+        if not isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            setup.append(ast.get_source_segment(ex["starter"], stmt))
+    for kind, source in (("example", ex["examples"]), ("hidden", ex["tests"])):
+        src_lines = source.splitlines()
+        for stmt in ast.parse(source).body:
+            seg = ast.get_source_segment(source, stmt)
+            if not isinstance(stmt, ast.Assert):
+                if seg not in setup:
+                    setup.append(seg)
+                continue
+            used = sorted((x.lineno, x.col_offset, x.id) for x in ast.walk(stmt)
+                          if isinstance(x, ast.Name) and x.id in cells)
+            if not used:
+                raise ValueError(f"{name}: check names no cell function: {seg}")
+            tail = src_lines[stmt.end_lineno - 1][stmt.end_col_offset:]
+            note = tail.split("#", 1)[1].strip() if "#" in tail else ""
+            cells[used[0][2]]["checks"].append({"src": seg, "note": note, "hidden": kind == "hidden"})
+    for c in cells.values():
+        if not c["checks"]:
+            raise ValueError(f"{name}: function {c['name']} has no checks")
+    return list(cells.values()), "\n\n".join(setup) + "\n"
 
 
 def _count_asserts(source):

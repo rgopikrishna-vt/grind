@@ -9,7 +9,7 @@ from flask import Blueprint, abort, current_app, flash, g, jsonify, redirect, re
 
 from .auth import login_required
 from .db import get_db, now, to_iso
-from .practice import get_exercise
+from .practice import cell_code, get_exercise, split_functions
 from .topics import all_topics, get_topic
 
 bp = Blueprint("practice", __name__)
@@ -70,13 +70,26 @@ def exercise(exercise_id):
     ids = [e["id"] for e in topic["exercises"]]
     i = ids.index(exercise_id)
     section = topic["lesson"]["by_number"].get(ex["lesson"]) if topic["lesson"] and ex["lesson"] else None
+    code = p["code"] if p and p["code"] is not None else ex["starter"]
+    cell_codes = None
+    if ex["layout"] == "cells":
+        saved = split_functions(code)
+        cell_codes = {}
+        for c in ex["cells"]:
+            mine = saved.get(c["name"])
+            cell_codes[c["name"]] = c["starter"] if mine is None else cell_code(mine)
     return render_template(
-        "practice/exercise.html",
+        "practice/drill.html" if cell_codes is not None else "practice/exercise.html",
+        cell_codes=cell_codes,
+        # What the page script needs per cell; the answers stay on the server until asked for.
+        drill_cells=[
+            {"name": c["name"], "starter": c["starter"], "checks": c["checks"]} for c in ex.get("cells", [])
+        ],
         ex=ex,
         topic=topic,
         lesson_section=section,
         progress=p,
-        code=(p["code"] if p and p["code"] is not None else ex["starter"]),
+        code=code,
         prev_id=ids[i - 1] if i > 0 else None,
         next_id=ids[i + 1] if i + 1 < len(ids) else None,
     )
@@ -144,7 +157,8 @@ def solution(exercise_id):
     )
     db.commit()
     md = current_app.jinja_env.filters["md"]
-    return jsonify(ok=True, solution=ex["solution"], explanation_html=str(md(ex["explanation"])) if ex["explanation"] else "")
+    cells = {c["name"]: c["solution"] for c in ex.get("cells", [])}
+    return jsonify(ok=True, solution=ex["solution"], cells=cells, explanation_html=str(md(ex["explanation"])) if ex["explanation"] else "")
 
 
 # ---------- scratchpad notebooks ----------

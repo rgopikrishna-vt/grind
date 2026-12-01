@@ -176,3 +176,60 @@ def test_scratchpad_notebooks(client, app):
     r = client.post(f"/scratchpad/{nb_id}/delete", data={"csrf_token": token})
     assert r.status_code == 302
     assert client.get(nb_url).status_code == 404
+
+
+CELL_EXERCISES = [ex_id for ex_id, ex in EXERCISES.items() if ex["layout"] == "cells"]
+
+
+@pytest.mark.parametrize("ex_id", CELL_EXERCISES)
+def test_cell_answers_pass_and_starters_fail(ex_id):
+    ex = EXERCISES[ex_id]
+    for c in ex["cells"]:
+        srcs = [k["src"] for k in c["checks"]]
+        res = runner.check_cell(ex["setup"], c["solution"], srcs)
+        assert res["error"] is None and res["passed"] == res["total"], (c["name"], res)
+        res = runner.check_cell(ex["setup"], c["starter"], srcs)
+        assert res["error"] is not None or res["passed"] < res["total"], c["name"]
+
+
+def test_check_cell_shows_what_the_function_returned():
+    setup = "def after(fn, obj, *args):\n    fn(obj, *args)\n    return obj\n"
+    res = runner.check_cell(setup, "def get(lst, i):\n    return lst[i]\n",
+                            ["assert get([10, 20], 1) == 20", "assert get([10, 20], 5) == 1"])
+    ok, err = res["checks"]
+    assert ok == {"call": "get([10, 20], 1)", "inplace": False, "ok": True, "got": "20", "expected": "20", "message": None}
+    assert not err["ok"] and err["message"] == "IndexError: list index out of range"
+    res = runner.check_cell(setup, "def add(lst, x):\n    lst.append(x)\n", ["assert after(add, [1], 2) == [1, 2]"])
+    assert res["checks"][0]["call"] == "add([1], 2)" and res["checks"][0]["inplace"] and res["checks"][0]["got"] == "[1, 2]"
+    res = runner.check_cell("", "def has(xs, x):\n    return xs.count(x)\n", ["assert has([1], 1) == True"])
+    assert not res["checks"][0]["ok"], "1 is not the answer when True is expected"
+    res = runner.check_cell("", "def f(:\n", ["assert f() == 1"])
+    assert "SyntaxError" in res["error"]
+
+
+def test_split_functions_reads_saved_cells_and_plain_code():
+    from app.practice import cell_code, split_functions
+    plain = "from x import y\n\n# --- a ---\ndef a():    # task\n    return 1\ndef b(n):\n\n    return n\nprint(1)\n"
+    got = split_functions(plain)
+    assert list(got) == ["a", "b"] and got["b"] == "def b(n):\n\n    return n\n"
+    assert cell_code(got["a"]) == "def a():\n    return 1\n"
+    saved = "# %% a\nHELPER = 2\ndef a():\n    return HELPER\n\n# %% b\ndef b(n):\n    return n\n"
+    got = split_functions(saved)
+    assert got["a"] == "HELPER = 2\ndef a():\n    return HELPER\n"
+
+
+def test_drill_page_shows_one_cell_per_function(client):
+    register(client)
+    ex = EXERCISES["operations-drill"]
+    page = client.get("/practice/operations-drill").get_data(as_text=True)
+    assert page.count('class="cell drill-cell"') == len(ex["cells"])
+    assert "return lst.pop()" not in page, "answers must not be sent before they are asked for"
+    token = csrf(client, PRACTICE)
+    # Answers saved in the old one-editor format still land in their cells.
+    old = ex["starter"].replace("def list_get(lst, i):             # return the item at index i\n    pass",
+                                "def list_get(lst, i):             # return the item at index i\n    return lst[i]")
+    _json_post(client, "/practice/operations-drill/save", token, {"code": old})
+    page = client.get("/practice/operations-drill").get_data(as_text=True)
+    assert "def list_get(lst, i):\n    return lst[i]</textarea>" in page
+    sol = _json_post(client, "/practice/operations-drill/solution", token, {}).get_json()
+    assert sol["cells"]["list_pop_last"] == "def list_pop_last(lst):\n    return lst.pop()\n"
