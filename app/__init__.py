@@ -58,6 +58,12 @@ def create_app(test_config=None):
     app.register_blueprint(views.bp)
     app.register_blueprint(practice_views.bp)
     app.register_blueprint(topic_views.bp)
+
+    @app.get("/favicon.ico")
+    def favicon():
+        # Browsers and bots ask for /favicon.ico directly; send them the PNG icon.
+        return app.send_static_file("favicon-32.png")
+
     return app
 
 
