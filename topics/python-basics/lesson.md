@@ -600,6 +600,35 @@ ord("a")                             # 97 — character -> its numeric code
 chr(97)                                # 'a' — numeric code -> character, the reverse of ord()
 ```
 
+### `s.split()` vs `s.split(" ")`
+
+They look the same, but they behave differently as soon as there is extra whitespace.
+
+- `s.split(" ")` cuts at **every single space**. Two spaces in a row leave an empty string `''` between them, and a space at either end leaves an `''` at that end.
+- `s.split()` with **no argument** treats any run of whitespace (spaces, tabs, newlines, however many) as one separator and ignores whitespace at the ends. It never gives you empty strings.
+
+```python
+s = "  to be  or "
+s.split(" ")      # ['', '', 'to', 'be', '', 'or', '']
+s.split()         # ['to', 'be', 'or']
+
+"a  b".split(" ")   # ['a', '', 'b']
+"a\tb\nc".split()   # ['a', 'b', 'c'] — tabs and newlines count as whitespace too
+"".split()          # []
+"".split(" ")       # ['']
+"a,b,,c".split(",") # ['a', 'b', '', 'c'] — with a separator, empty fields are kept
+```
+
+| | `s.split()` | `s.split(" ")` |
+|---|---|---|
+| Splits on | any run of whitespace | exactly one space each time |
+| Double spaces | ==green:treated as one ?? Runs of whitespace collapse, so you only get real words.== | ==pink:give `''` ?? Each space is its own cut, so the gap between two spaces becomes an empty string.== |
+| Leading/trailing spaces | ignored | give `''` at the ends |
+| Tabs, newlines | split on them | left inside the words |
+| Use it for | ==green:getting words ?? This is the one you want for "split a sentence into words".== | data where that exact character divides fields, like `","` in CSV |
+
+**Rule of thumb:** to get words, call `split()` with no argument. Pass a separator only when that exact character divides the fields, and then the empty pieces are real (empty) fields you want to keep.
+
 **Why `"".join(pieces)` beats building a string with `+=` in a loop:** both approaches end up creating a new string — immutability (section 6) is never violated either way. The difference is *how much copying happens along the way* before you get there.
 
 ```python
