@@ -116,6 +116,9 @@ def test_complexity_badges_and_highlights():
     assert "<b>" not in html  # still escaped inside a highlight
     assert '<td class="time-col"><span class="cx cx-n">O(n)</span></td>' in html
     assert "<td><code>a | b</code></td>" in html
+    grouped = str(parse_lesson("## 1. X\n\n| Op | Time |\n|---|---|\n| ➕ **Add** | |\n| a | `O(1)` |\n| | b |\n", "demo")["sections"][0]["html"])
+    assert '<tr class="group-row">\n<td colspan="2">➕ <strong>Add</strong></td>\n</tr>' in grouped
+    assert '<td class="time-col"><span class="cx cx-1">O(1)</span></td>' in grouped and '<td class="time-col">b</td>' in grouped
     cell = str(parse_lesson("## 1. X\n\n| a |\n|---|\n| `O(1)`<br>or `x` <br/> <i> |\n", "demo")["sections"][0]["html"])
     assert '<span class="cx cx-1">O(1)</span><br />' in cell and "&lt;br/&gt;" in cell and "&lt;i&gt;" in cell
 

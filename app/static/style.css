@@ -490,3 +490,7 @@ mark.hl-off code { background: none; color: inherit; }
 .lesson-table th:first-child { background: var(--surface-2); }
 /* In the wide comparison table, keep each code snippet on one line. */
 .lesson-table:has(th:nth-child(7)) td code { white-space: nowrap; }
+/* Group heading rows ("➕ Add", "➖ Remove", ...) span the table and split it into blocks. */
+.lesson-table tr.group-row > td { background: var(--accent-soft); color: var(--text); font-size: .95rem; letter-spacing: .02em; padding-top: 9px; padding-bottom: 9px; border-top: 2px solid var(--accent); }
+.lesson-table tr.group-row > td strong { text-transform: uppercase; letter-spacing: .06em; }
+.lesson-table tr.group-row + tr > td { border-top: 0; }
