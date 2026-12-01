@@ -1,0 +1,59 @@
+name: Deploy to Fly.io
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "topics/**"
+      - "wsgi.py"
+      - "requirements.txt"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "fly.toml"
+      - ".github/workflows/deploy-fly.yml"
+  workflow_dispatch:
+
+# One deploy at a time; a newer push waits for the running deploy instead of cancelling it.
+concurrency:
+  group: fly-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - name: Check for FLY_API_TOKEN
+        id: token
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then
+            echo "::notice::FLY_API_TOKEN secret is not set, skipping the Fly deploy (see DEPLOY_FLY.md)."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.skip != 'true'
+
+      - uses: actions/setup-python@v5
+        if: steps.token.outputs.skip != 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Run tests
+        if: steps.token.outputs.skip != 'true'
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+          pytest -q
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+        if: steps.token.outputs.skip != 'true'
+
+      - name: Deploy
+        if: steps.token.outputs.skip != 'true'
+        run: >
+          flyctl deploy --remote-only --ha=false
+          --build-arg GIT_COMMIT=${{ github.sha }}
+          --build-arg BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)

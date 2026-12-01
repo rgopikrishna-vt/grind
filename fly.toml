@@ -1,0 +1,48 @@
+# Fly.io config for Grind. Runbook: DEPLOY_FLY.md.
+# If the app name "grind" is taken on Fly, change it here to the name you created.
+app = "grind"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+# Non-secret settings live here. Secrets (SECRET_KEY, DATABASE_URL, DATABASE_URL_UNPOOLED)
+# are set with `fly secrets`.
+[env]
+  PORT = "8080"
+  # Fly's edge proxy is one hop in front of the app; trust its X-Forwarded-* headers.
+  PROXY_HOPS = "1"
+  # Everything is served over HTTPS, so the session cookie is HTTPS-only.
+  SESSION_COOKIE_SECURE = "1"
+
+[deploy]
+  # Start the new machine, wait for /health to pass, then switch traffic: no downtime.
+  strategy = "bluegreen"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Always on: never stop the machine when idle (Render's sleep is what we are leaving).
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 50
+    hard_limit = 80
+
+  [[http_service.checks]]
+    grace_period = "20s"
+    interval = "15s"
+    timeout = "5s"
+    method = "GET"
+    path = "/health"
+
+# A Flask app with 2 gunicorn workers needs well under 512 MB. If `fly logs` shows
+# out-of-memory restarts, run `fly scale memory 1024` (or 2048).
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+
+swap_size_mb = 1024

@@ -13,6 +13,9 @@ USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
 
 @bp.before_app_request
 def load_user():
+    if request.blueprint == "ops":  # health/version checks never open a database connection
+        g.user = None
+        return
     uid = session.get("user_id")
     g.user = get_db().execute("SELECT id, username FROM users WHERE id = ?", (uid,)).fetchone() if uid else None
     if request.method == "POST":
