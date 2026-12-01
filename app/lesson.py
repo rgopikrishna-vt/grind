@@ -348,6 +348,7 @@ def parse_lesson(text, topic_id, name="lesson.md"):
             "body": _strip_rule(body),
             "anchors": _anchors(body),
             "exercises": [],
+            "drill": None,
         })
     if not sections:
         raise ValueError(f"{topic_id}/{name}: no '## ' sections found")

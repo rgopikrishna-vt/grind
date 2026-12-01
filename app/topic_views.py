@@ -110,7 +110,7 @@ def section(topic_id, section_id):
     lesson = _lesson_or_404(topic)
     sec = lesson["by_id"].get(section_id) or abort(404)
     done = read_sections(topic_id, g.user["id"]) & set(lesson["by_id"])
-    states = practice_states(g.user["id"]) if sec["exercises"] else {}
+    states = practice_states(g.user["id"]) if (sec["exercises"] or sec["drill"]) else {}
     secs = lesson["sections"]
     i = sec["index"]
     return render_template(
@@ -153,6 +153,8 @@ def mark_read(topic_id, section_id):
 def practice(topic_id):
     topic = _topic_or_404(topic_id)
     if not topic["exercises"]:
+        if topic["drills"]:
+            return redirect(url_for("topics.drills", topic_id=topic_id))
         abort(404)
     states = practice_states(g.user["id"])
     groups = []
@@ -162,8 +164,26 @@ def practice(topic_id):
     solved = sum(gr["solved"] for gr in groups)
     nxt = next((r["ex"] for gr in groups for r in gr["rows"] if r["state"] != "solved"), None)
     return render_template(
-        "practice/index.html", topic=topic, tab="practice", groups=groups,
+        "practice/index.html", topic=topic, tab="practice", kind="exercises", groups=groups,
         total=len(topic["exercises"]), solved=solved, next_ex=nxt,
+    )
+
+
+@bp.route("/topics/<topic_id>/drills")
+@login_required
+def drills(topic_id):
+    """Lesson drills: one notebook drill per lesson section, kept apart from the exercises."""
+    topic = _topic_or_404(topic_id)
+    if not topic["drills"]:
+        abort(404)
+    states = practice_states(g.user["id"])
+    by_number = topic["lesson"]["by_number"]
+    rows = [{"ex": ex, "state": states.get(ex["id"], "new"), "section": by_number[ex["lesson"]]} for ex in topic["drills"]]
+    solved = sum(1 for r in rows if r["state"] == "solved")
+    nxt = next((r["ex"] for r in rows if r["state"] != "solved"), None)
+    return render_template(
+        "practice/drills.html", topic=topic, tab="practice", kind="drills", rows=rows,
+        total=len(rows), solved=solved, next_ex=nxt,
     )
 
 

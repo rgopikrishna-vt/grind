@@ -559,3 +559,10 @@ mark.hl-off.has-tip:hover, mark.hl-off.has-tip[aria-expanded="true"] { backgroun
 .check-err { color: var(--bad); }
 .drill-answer { margin-top: 10px; }
 .drill-answer pre { margin: 0 0 6px; }
+
+/* Practice tab: Exercises | Lesson drills */
+.practice-kinds { display: inline-flex; gap: 4px; padding: 4px; margin: 0 0 14px; background: var(--surface-2); border-radius: 10px; }
+.practice-kinds a { padding: 6px 14px; border-radius: 8px; color: var(--text); text-decoration: none; font-weight: 600; }
+.practice-kinds a.active { background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.pill.drill-pill { background: var(--accent-soft); color: var(--accent); }
+.drill-lesson-link { margin-left: auto; white-space: nowrap; }

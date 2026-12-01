@@ -2,6 +2,12 @@
 {% block title %}Practice · {{ topic.title }}{% endblock %}
 {% block content %}
 {% include "topics/_header.html" %}
+{% if topic.drills %}
+<nav class="practice-kinds" aria-label="Kind of practice">
+  <a href="{{ url_for('topics.practice', topic_id=topic.id) }}" {% if kind == 'exercises' %}class="active" aria-current="page"{% endif %}>Exercises <span class="muted small">{{ topic.exercises|length }}</span></a>
+  <a href="{{ url_for('topics.drills', topic_id=topic.id) }}" {% if kind == 'drills' %}class="active" aria-current="page"{% endif %}>Lesson drills <span class="muted small">{{ topic.drills|length }}</span></a>
+</nav>
+{% endif %}
 <div class="practice-head">
   <div>
     <p class="muted">Write Python, run it, and check it against tests. Everything runs in your browser. Your code saves as you type.</p>

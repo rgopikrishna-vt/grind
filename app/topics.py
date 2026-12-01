@@ -63,6 +63,27 @@ def load_topics(directory):
                 section["exercises"].append(ex)
         topic["exercises"] = list(topic_exercises.values())
 
+        # Lesson drills (topics/<topic>/drills/*.md): one notebook-style drill per lesson section,
+        # named by its `lesson:` number. They get their own page in the Practice tab, apart from
+        # the exercises, and are linked from their lesson section.
+        topic["drills"] = []
+        for ex in load_exercises(os.path.join(path, "drills")).values():
+            if ex["id"] in exercises:
+                raise ValueError(f"topics/{name}: drill id '{ex['id']}' is already used")
+            if ex["layout"] != "cells" or ex["lesson"] is None:
+                raise ValueError(f"topics/{name}/drills: '{ex['id']}' needs layout: cells and a lesson: number")
+            section = topic["lesson"]["by_number"].get(ex["lesson"]) if topic["lesson"] else None
+            if section is None:
+                raise ValueError(f"topics/{name}: drill '{ex['id']}' points at lesson section {ex['lesson']}, which doesn't exist")
+            if section.get("drill"):
+                raise ValueError(f"topics/{name}: lesson section {ex['lesson']} has two drills")
+            ex["topic_id"] = name
+            ex["is_drill"] = True
+            exercises[ex["id"]] = ex
+            section["drill"] = ex
+            topic["drills"].append(ex)
+        topic["drills"].sort(key=lambda e: e["lesson"])
+
         topic_exams = load_exams(os.path.join(path, "exams"))
         for exam in topic_exams.values():
             if exam["id"] in exams:

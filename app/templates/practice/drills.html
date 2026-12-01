@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Lesson drills · {{ topic.title }}{% endblock %}
+{% block content %}
+{% include "topics/_header.html" %}
+{% if topic.drills %}
+<nav class="practice-kinds" aria-label="Kind of practice">
+  <a href="{{ url_for('topics.practice', topic_id=topic.id) }}" {% if kind == 'exercises' %}class="active" aria-current="page"{% endif %}>Exercises <span class="muted small">{{ topic.exercises|length }}</span></a>
+  <a href="{{ url_for('topics.drills', topic_id=topic.id) }}" {% if kind == 'drills' %}class="active" aria-current="page"{% endif %}>Lesson drills <span class="muted small">{{ topic.drills|length }}</span></a>
+</nav>
+{% endif %}
+<div class="practice-head">
+  <div>
+    <p class="muted">One drill per lesson section: every operation from that section as its own small function. Write it, press Run, and see what it returned next to what was expected. Each drill can reveal all its answers.</p>
+  </div>
+  <div class="banner-actions">
+    {% if next_ex %}<a class="btn primary" href="{{ url_for('practice.exercise', exercise_id=next_ex.id) }}">{{ "Continue" if solved else "Start" }}: {{ next_ex.title }}</a>{% endif %}
+  </div>
+</div>
+
+<div class="card progress-card">
+  <div class="progress-line"><strong>{{ solved }} of {{ total }} drills complete</strong><span class="muted small">{{ (100 * solved / total)|round|int }}%</span></div>
+  <div class="bar wide-bar" aria-hidden="true"><span class="good" style="width: {{ (100 * solved / total)|round|int }}%"></span></div>
+</div>
+
+<section class="topic">
+  <ul class="ex-list">
+  {% for it in rows %}
+    <li class="ex-row {{ it.state }}" data-state="{{ it.state }}">
+      <span class="ex-state" title="{{ {'solved': 'All correct', 'started': 'Started', 'new': 'Not started'}[it.state] }}">{{ {'solved': '✓', 'started': '•', 'new': ''}[it.state] }}</span>
+      <span class="ex-num muted">§{{ it.ex.lesson }}</span>
+      <a class="ex-title" href="{{ url_for('practice.exercise', exercise_id=it.ex.id) }}">{{ it.ex.title }}</a>
+      <a class="small muted drill-lesson-link" href="{{ url_for('topics.section', topic_id=topic.id, section_id=it.section.id) }}">Lesson: {{ it.section.title }}</a>
+      <span class="pill drill-pill">{{ it.ex.cells|length }} cells</span>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endblock %}

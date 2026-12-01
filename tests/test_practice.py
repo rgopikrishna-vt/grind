@@ -178,12 +178,13 @@ def test_scratchpad_notebooks(client, app):
     assert client.get(nb_url).status_code == 404
 
 
-CELL_EXERCISES = [ex_id for ex_id, ex in EXERCISES.items() if ex["layout"] == "cells"]
+DRILLS = load_exercises(os.path.join(ROOT, "topics", "python-basics", "drills"))
+CELL_EXERCISES = {**{k: v for k, v in EXERCISES.items() if v["layout"] == "cells"}, **DRILLS}
 
 
-@pytest.mark.parametrize("ex_id", CELL_EXERCISES)
+@pytest.mark.parametrize("ex_id", list(CELL_EXERCISES))
 def test_cell_answers_pass_and_starters_fail(ex_id):
-    ex = EXERCISES[ex_id]
+    ex = CELL_EXERCISES[ex_id]
     for c in ex["cells"]:
         srcs = [k["src"] for k in c["checks"]]
         res = runner.check_cell(ex["setup"], c["solution"], srcs)
@@ -233,3 +234,18 @@ def test_drill_page_shows_one_cell_per_function(client):
     assert "def list_get(lst, i):\n    return lst[i]</textarea>" in page
     sol = _json_post(client, "/practice/operations-drill/solution", token, {}).get_json()
     assert sol["cells"]["list_pop_last"] == "def list_pop_last(lst):\n    return lst.pop()\n"
+
+
+def test_lesson_drills_have_their_own_practice_page(client):
+    register(client)
+    assert len(DRILLS) >= 9
+    page = client.get("/topics/python-basics/drills").get_data(as_text=True)
+    assert "Lesson drills" in page and "Drill: every list operation" in page and "Two Sum" not in page
+    exercises = client.get(PRACTICE).get_data(as_text=True)
+    assert "Two Sum" in exercises and "Drill: every list operation" not in exercises
+    assert f"0 of {N} solved" in exercises, "drills don't count as exercises"
+    drill = client.get("/practice/drill-lists").get_data(as_text=True)
+    assert 'id="reveal-all"' in drill and "All lesson drills" in drill
+    assert drill.count('class="cell drill-cell"') == len(DRILLS["drill-lists"]["cells"])
+    lesson = client.get("/topics/python-basics/lesson/7-lists").get_data(as_text=True)
+    assert "/practice/drill-lists" in lesson and "Two Sum" in lesson
