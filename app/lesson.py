@@ -17,6 +17,7 @@ Two small extensions make summary tables easy to colour-code without raw HTML:
   renders as a coloured badge, one colour per complexity class. In a table with a "Time" column,
   the whole row is tinted with the colour of that row's time complexity.
 - `<br>` (exactly that) is a line break, so a table cell can list alternatives one per line.
+- A table row with text only in its first cell becomes a full-width group heading row.
 - `==text==` highlights text with a fluorescent marker. `==pink:text==` picks the colour
   (yellow, pink, green, blue, orange, purple; `off` greys out something that isn't supported).
 """
@@ -118,6 +119,41 @@ def _br_rule(state, silent):
         state.push("hardbreak", "br", 0)
     state.pos += 4
     return True
+
+
+def _group_rows(state):
+    """A body row whose cells after the first are all empty spans the table as a group heading."""
+    tokens, out, i = state.tokens, [], 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok.type != "tr_open" or not _in_tbody(out):
+            out.append(tok)
+            i += 1
+            continue
+        j = i + 1
+        cells = []  # (open index, inline token)
+        while tokens[j].type != "tr_close":
+            if tokens[j].type == "td_open":
+                cells.append((j, tokens[j + 1]))
+            j += 1
+        if len(cells) > 1 and cells[0][1].content.strip() and not any(c.content.strip() for _, c in cells[1:]):
+            tok.attrJoin("class", "group-row")
+            first = cells[0][0]
+            tokens[first].attrSet("colspan", str(len(cells)))
+            out.extend([tok, tokens[first], tokens[first + 1], tokens[first + 2], tokens[j]])
+        else:
+            out.extend(tokens[i:j + 1])
+        i = j + 1
+    state.tokens = out
+
+
+def _in_tbody(tokens):
+    for t in reversed(tokens):
+        if t.type == "tbody_open":
+            return True
+        if t.type in ("tbody_close", "thead_open", "table_open"):
+            return False
+    return False
 
 
 def _tag_time_columns(state):
@@ -243,6 +279,7 @@ def _renderer(link_for):
     md.add_render_rule("code_inline", code_inline)
     md.inline.ruler.before("emphasis", "grind_mark", _mark_rule)
     md.inline.ruler.before("emphasis", "grind_br", _br_rule)
+    md.core.ruler.push("grind_group_rows", _group_rows)
     md.core.ruler.push("grind_time_cols", _tag_time_columns)
 
     def rewrite_links(state):
